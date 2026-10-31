@@ -10,4 +10,5 @@ Instale as dependências e execute `make`.
 
 ## Uso da ferramenta
 Basta executar:
+
     ./tarefa3-Grupo17
