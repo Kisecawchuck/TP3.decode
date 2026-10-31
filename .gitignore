@@ -1,1 +1,10 @@
+# saída de execução do programa
 out/
+
+# documentos intermediários do LaTeX
+*.aux
+*.fls
+*.fdb_latexmk
+*.log
+*.synctex.gz
+*.out
