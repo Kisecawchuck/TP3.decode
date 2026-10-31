@@ -29,3 +29,7 @@ _start:
     ; TODO: fechar os arquivos e encerrar com sys_exit
     jmp fim_programa
 
+fim_programa:
+    mov rax, 60     ; número da syscall exit
+    xor rdi, rdi    ; código de saída 0
+    syscall         ; encerra o programa

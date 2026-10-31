@@ -1,6 +1,10 @@
 # saída de execução do programa
 out/
 
+# saída da compilação
+*.o
+tarefa3-Grupo17
+
 # documentos intermediários do LaTeX
 *.aux
 *.fls
