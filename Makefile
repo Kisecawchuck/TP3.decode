@@ -2,7 +2,7 @@ ASM		:= nasm
 LD		:= ld
 OUT		:= out
 
-SRC		:= tarefa3-Grupo17.asm
+SRC		:= $(shell find *.asm)
 OBJ		:= $(SRC:.asm=.o)
 TARGET	:= $(basename $(SRC))
 
@@ -20,4 +20,4 @@ $(OUT):
 	mkdir -p $@
 
 clean:
-	$(RM) $(TARGET) $(OBJ)
+	$(RM) $(OBJ) $(TARGET) 
