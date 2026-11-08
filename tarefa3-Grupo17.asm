@@ -45,7 +45,16 @@ _start:
     mov rsi, nome_saida         ; buffer de destino da leitura
     mov rdx, 256                ; lê até 256 bytes
     syscall
-    ; TODO: abrir arquivos usando abre_arquivo
+    ; abre arquivo de entrada
+    mov r12, nome_entrada       ; nome_arquivo
+    mov r13, 0                  ; modo_abertura: O_RDONLY
+    call abre_arquivo
+    mov [descr_entrada], al     ; guarda o descritor do arquivo
+    ; abre arquivo de saída
+    mov r12, nome_saida         ; nome_arquivo
+    mov r13, 577                ; modo_abertura: O_WRONLY | O_CREAT | O_TRUNC
+    call abre_arquivo
+    mov [descr_saida], al
     ; TODO: loop de leitura byte a byte
     ; TODO: determinar se a sequência UTF-8 possui 1, 2, 3 ou 4 bytes
     ; TODO: combinar bits para reconstruir o code point
@@ -53,7 +62,22 @@ _start:
     ; TODO: fechar os arquivos e encerrar com sys_exit
     jmp fim_programa
 
+abre_arquivo:
+    mov rax, 2                  ; syscall open
+    mov rdi, r12                ; nome do arquivo
+    mov rsi, r13                ; modo de abertura
+    mov rdx, 438                ; permissões
+    syscall
+    cmp rax, 0                  ; verifica se ocorreu erro
+    jl erro                     ; se rax < 0, encerra com erro
+    ret
+
 fim_programa:
-    mov rax, 60     ; número da syscall exit
+    mov rax, 60     ; syscall exit
     xor rdi, rdi    ; código de saída 0
+    syscall         ; encerra o programa
+
+erro:
+    mov rax, 60     ; syscall exit
+    mov rdi, 1      ; código de saída 1
     syscall         ; encerra o programa
