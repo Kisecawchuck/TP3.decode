@@ -2,15 +2,15 @@ ASM		:= nasm
 LD		:= ld
 OUT		:= out
 
-SRC		:= $(shell find *.asm)
-OBJ		:= $(SRC:.asm=.o)
-TARGET	:= $(basename $(SRC))
+SRCS	:= $(shell find *.asm)
+OBJS	:= $(SRCS:.asm=.o)
+TARGETS	:= $(basename $(SRCS))
 
 .PHONY: all clean
 
-all: $(TARGET)
+all: $(TARGETS)
 
-$(TARGET): $(OBJ) | $(OUT)
+$(TARGETS): %: %.o | $(OUT)
 	$(LD) -o $@ $^
 
 %.o: %.asm
@@ -20,4 +20,4 @@ $(OUT):
 	mkdir -p $@
 
 clean:
-	$(RM) $(OBJ) $(TARGET) 
+	$(RM) $(OBJS) $(TARGETS) 

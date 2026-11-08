@@ -12,8 +12,8 @@
 - [ ] le_string
 - [ ] escreve_string
 - ## Igor
-- [ ] abre_arquivo
-- [ ] fecha_arquivo
+- [x] abre_arquivo
+- [x] fecha_arquivo
 - [x] Makefile
 - ## Lucas
 - [ ] le_byte_arquivo
