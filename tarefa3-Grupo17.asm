@@ -1,8 +1,6 @@
 
 ; Esqueleto NASM x86-64 Linux
 
-global _start
-
 section .data
     msg_entrada db "Digite o nome do arquivo de entrada: ", 0
     len_msg_entrada equ $ - msg_entrada
@@ -19,6 +17,7 @@ section .bss
     code_point    resq 1
 
 section .text
+    global _start
 
 _start:
     ; solicitar nome do arquivo de entrada
@@ -31,8 +30,9 @@ _start:
     mov rax, 0                  ; syscall read
     mov rdi, 0                  ; stdin (entrada padrão)
     mov rsi, nome_entrada       ; buffer de destino da leitura
-    mov rdx, 256                ; lê até 256 bytes
+    mov rdx, 255                ; lê até 255 bytes, precisamos adicionar \0
     syscall
+    mov byte [nome_entrada + rax - 1], 0
     ; solicitar nome do arquivo de saída
     mov rax, 1                  ; syscall write
     mov rdi, 1                  ; stdout (saída padrão)
@@ -43,16 +43,17 @@ _start:
     mov rax, 0                  ; syscall read
     mov rdi, 0                  ; stdin (entrada padrão)
     mov rsi, nome_saida         ; buffer de destino da leitura
-    mov rdx, 256                ; lê até 256 bytes
+    mov rdx, 255                ; lê até 256 bytes, precisamos adicionar \0
     syscall
+    mov byte [nome_saida + rax - 1], 0
     ; abre arquivo de entrada
-    mov r12, nome_entrada       ; nome_arquivo
-    mov r13, 0                  ; modo_abertura: O_RDONLY
+    mov rdi, nome_entrada       ; nome_arquivo
+    mov rsi, 0                  ; modo_abertura: O_RDONLY
     call abre_arquivo
     mov [descr_entrada], al     ; guarda o descritor do arquivo
     ; abre arquivo de saída
-    mov r12, nome_saida         ; nome_arquivo
-    mov r13, 577                ; modo_abertura: O_WRONLY | O_CREAT | O_TRUNC
+    mov rdi, nome_saida         ; nome_arquivo
+    mov rsi, 577                ; modo_abertura: O_WRONLY | O_CREAT | O_TRUNC
     call abre_arquivo
     mov [descr_saida], al
     ; TODO: loop de leitura byte a byte
@@ -60,18 +61,16 @@ _start:
     ; TODO: combinar bits para reconstruir o code point
     ; TODO: chamar gera_string_hexadecimal e grava_string_arquivo
     ; fechar arquivo de entrada
-    mov r12, descr_saida
+    mov rdi, descr_entrada
     call fecha_arquivo
     ; fechar arquivo de saída
-    mov r12, descr_entrada
+    mov rdi, descr_saida
     call fecha_arquivo
     ; encerra o programa
     jmp fim_programa
 
 abre_arquivo:
     mov rax, 2                  ; syscall open
-    mov rdi, r12                ; nome do arquivo
-    mov rsi, r13                ; modo de abertura
     mov rdx, 438                ; permissões
     syscall
     cmp rax, 0                  ; verifica se ocorreu erro
@@ -80,7 +79,6 @@ abre_arquivo:
 
 fecha_arquivo:
     mov rax, 3                  ; syscall close
-    mov rdi, r12                ; descritor do arquivo
     syscall
     ret
 
