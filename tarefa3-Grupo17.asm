@@ -59,7 +59,13 @@ _start:
     ; TODO: determinar se a sequência UTF-8 possui 1, 2, 3 ou 4 bytes
     ; TODO: combinar bits para reconstruir o code point
     ; TODO: chamar gera_string_hexadecimal e grava_string_arquivo
-    ; TODO: fechar os arquivos e encerrar com sys_exit
+    ; fechar arquivo de entrada
+    mov r12, descr_saida
+    call fecha_arquivo
+    ; fechar arquivo de saída
+    mov r12, descr_entrada
+    call fecha_arquivo
+    ; encerra o programa
     jmp fim_programa
 
 abre_arquivo:
@@ -70,6 +76,12 @@ abre_arquivo:
     syscall
     cmp rax, 0                  ; verifica se ocorreu erro
     jl erro                     ; se rax < 0, encerra com erro
+    ret
+
+fecha_arquivo:
+    mov rax, 3                  ; syscall close
+    mov rdi, r12                ; descritor do arquivo
+    syscall
     ret
 
 fim_programa:
