@@ -2,8 +2,8 @@
 out/
 
 # saída da compilação
-*.o
-tarefa3-Grupo17
+build/
+bin/
 
 # documentos intermediários do LaTeX
 *.aux
