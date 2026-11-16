@@ -19,7 +19,7 @@ $(BIN_DIR)/%: $(BUILD_DIR)/%.o | $(BIN_DIR)
 	$(LD) -o $@ $^
 
 $(BUILD_DIR)/%.o: $(SRC_DIR)/%.asm | $(BUILD_DIR)
-	$(ASM) -f elf64 $^ -o $@
+	$(ASM) -o $@ -f elf64 $^
 
 $(BUILD_DIR):
 	mkdir -p $@
