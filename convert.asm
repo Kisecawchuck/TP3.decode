@@ -4,10 +4,10 @@ section .data
   new_line db 10
   ;var dd  0xE282AC
   ;var dw 0xC3A9
-  var dd 'é'
+  ;var dd 'é'
   ;var dd '₹'
   ;var dd '€'
-  ;var dd '😂'
+  var dd '😂'
   ;var db 'A'
    msg db 'testeststs', 10
   tam equ $ - msg
@@ -15,11 +15,9 @@ section .data
 section .bss
   baixa resb 1
   alta  resb 2
-  nova_var resd 1
-  buffer1 resb 1
-  buffer2 resb 1
-  buffer3 resb 1
-  buffer4 resb 1
+
+  unicode_buffer resb 4
+  hex_buffer resw 1
 
 section .text
   global _start
@@ -64,9 +62,8 @@ one_byte:
   mov al, [rel var]
   mov bh, 01111111b
   and al, bh
-  mov byte [rel buffer4], al
+  mov byte [rel unicode_buffer + 3], al
   jmp convert_init
-
 
 two_bytes:
 
@@ -75,14 +72,14 @@ two_bytes:
   and al, bl ; retira 110 do inicio do primeiro bit
   mov bh, al ; move a parte alta do caracter para bh
   shr bh, 2   ; remove os dois bits menos significativos de bl e shifta
-  mov byte [rel buffer3], bl ; salva a parte do primeiro byte em buffer1
+  mov byte [rel unicode_buffer + 2], bl ; salva a parte do primeiro byte em buffer1
   shl al, 6 ; move os dois bits finais de ah para os dois bits mais significativos
 
   mov dl, 00111111b ; move 00111111b para dl
   and ah, dl ; retira os dois bits mais significativos de ah
   
   or ah, al ; une o byte 1 com o byte 2 respeitando a delimtacao de continuacao da utf-8
-  mov byte [rel buffer4], ah
+  mov byte [rel unicode_buffer + 3], ah
   jmp convert_init
 
 three_bytes:
@@ -90,7 +87,7 @@ three_bytes:
   and al, bl ; retira 1110 do inicio do byte em ah
   mov bh, al; move al para bh
   shr bh, 2 ; desloca bh duas unidades para a direita
-  mov byte [rel buffer2], bh ; salva o valor do primeiro byte em buffer2
+  mov byte [rel unicode_buffer + 1], bh ; salva o valor do primeiro byte em buffer2
   
   shl al, 6 ; move os dois bits finais de al para os dois bits mais significativos de al
 
@@ -100,7 +97,7 @@ three_bytes:
   or ah, al ; une os dois bits menos significativos do  byte 1 com o byte 2 respeitando a delimitacao de continuacao da utf-8
   mov bl, ah ; move ah para bl
   shr bl, 2  ; desloca bl duas casas para direita, fazemos isso para desconsiderar os dois bits que serão colocados no byte 3 na hora de salvar o byte 2
-  mov byte [rel buffer3], bl ; salvamos o segundo byte do caracter em buffer3
+  mov byte [rel unicode_buffer + 2], bl ; salvamos o segundo byte do caracter em buffer3
   shl ah, 6 ; faz com que os 2 bits menos significativos de ah se tornem os dois mais significativos de ah
   
   mov al, ah ; move ah para al
@@ -108,7 +105,7 @@ three_bytes:
   shr ebx, 16; desloca o  primeiro byte da parte alta de ebx para bl
   and bl, dl ; retira os dois bits mais significativos de bl
   or bl, al ; une os dois bits menos significativos do  byte 2 com o byte 3 respeitando a delimitacao de conitnuacao da utf-8
-  mov byte [rel buffer4], bl ; salva o valor do ultimo byte do caracter em buffer4
+  mov byte [rel unicode_buffer + 3], bl ; salva o valor do ultimo byte do caracter em buffer4
   jmp convert_init
 
 four_bytes:
@@ -117,14 +114,14 @@ four_bytes:
   and al, bl
   mov bh, al
   shr bh, 2
-  mov byte [rel buffer1], bh
+  mov byte [rel unicode_buffer], bh
   shl al, 6
   
   mov dl, 00111111b
   and ah, dl ; retira os dois bits mais significativos de ah
   
   or ah, al
-  mov byte [rel buffer2], ah
+  mov byte [rel unicode_buffer + 1], ah
  
   mov eax, [rel var]
   shr eax, 16
@@ -132,12 +129,12 @@ four_bytes:
   and al, dl
   mov bl, al
   shr bl, 2
-  mov byte [rel buffer3], bl
+  mov byte [rel unicode_buffer + 2], bl
   shr al, 6
   
   and ah, dl
   or ah, al
-  mov byte [rel buffer4], ah
+  mov byte [rel unicode_buffer + 3], ah
 
 convert_init:
   mov r8, -1
@@ -155,7 +152,7 @@ replacement:
   jmp replacement_done
 
 section_selected:
-  and al, [rel buffer4]
+  and al, [rel unicode_buffer + 1]
   cmp r8, 1
   jz replacement
   
