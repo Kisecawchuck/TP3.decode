@@ -4,10 +4,10 @@ section .data
   new_line db 10
   ;var dd  0xE282AC
   ;var dw 0xC3A9
-  ;var dd 'é'
+  var dd 'é'
   ;var dd '₹'
   ;var dd '€'
-  var dd '😂'
+  ;var dd '😂'
   ;var db 'A'
    msg db 'testeststs', 10
   tam equ $ - msg
@@ -22,19 +22,6 @@ section .bss
 section .text
   global _start
   
-byte_section:
-  cmp r8, 0
-  jz low_section
-  jnz high_section
-
-low_section:
-  mov al, 0x0F
-  jmp section_selected
-
-high_section:
-  mov al, 0xF0 
-  jmp section_selected
-
 _start:
   mov bh, 0xC0  ; move a mascara 11000000b para bh
   and bh, [rel var] ; zera todos os bytes do primeiro byte de var em bh, exceto seus dois bits mais significativos
@@ -68,11 +55,11 @@ one_byte:
 two_bytes:
 
   mov ax, [rel var] ; move var para ax
-  mov bl, 00111111b ; move a mascara 001111111b  para bh
+  mov bl, 00111111b ; move a mascara 001111111b  para bl
   and al, bl ; retira 110 do inicio do primeiro bit
-  mov bh, al ; move a parte alta do caracter para bh
-  shr bh, 2   ; remove os dois bits menos significativos de bl e shifta
-  mov byte [rel unicode_buffer + 2], bl ; salva a parte do primeiro byte em buffer1
+  mov bh, al ; move a parte alta do caracter para bl
+  shr bh, 2   ; remove os dois bits menos significativos de bh e shifta
+  mov byte [rel unicode_buffer + 2], bh ; salva a parte do primeiro byte em buffer1
   shl al, 6 ; move os dois bits finais de ah para os dois bits mais significativos
 
   mov dl, 00111111b ; move 00111111b para dl
@@ -144,16 +131,26 @@ inicio:
   cmp r12, 2
   jz fim
 
-  add r8, 1
-  jmp byte_section
+byte_section:
+  cmp r12, 0
+  jz low_section
+  jnz high_section
+
+low_section:
+  mov al, 0x0F
+  jmp section_selected
+
+high_section:
+  mov al, 0xF0 
+  jmp section_selected  
 
 replacement:
   shr al, 4
   jmp replacement_done
 
 section_selected:
-  and al, [rel unicode_buffer + 1]
-  cmp r8, 1
+  and al, [rel unicode_buffer + 2]
+  cmp r12, 1
   jz replacement
   
 replacement_done:
@@ -198,12 +195,10 @@ imprima:
   inc r12
   jmp inicio
 
-
 fim:
   mov rax, 60
   xor rdi, rdi
   Syscall
-
 
 equals_A:
   mov byte [rel alta], 'A'
@@ -228,9 +223,3 @@ equals_E:
 equals_F:
   mov byte [rel alta], 'F'
   jmp imprima
-
-
-
-
-
-
