@@ -4,9 +4,10 @@ section .data
   new_line db 10
   ;var dd  0xE282AC
   ;var dw 0xC3A9
+  var dd 'é'
   ;var dd '₹'
   ;var dd '€'
-  var dd '😂'
+  ;var dd '😂'
   ;var db 'A'
    msg db 'testeststs', 10
   tam equ $ - msg
@@ -19,7 +20,6 @@ section .bss
   buffer2 resb 1
   buffer3 resb 1
   buffer4 resb 1
-
 
 section .text
   global _start
@@ -36,17 +36,16 @@ low_section:
 high_section:
   mov al, 0xF0 
   jmp section_selected
- 
- 
-_start:
-  mov bh, 0x80
-  and bx, [rel var]
-  cmp bx, 0x80
-  jz one_byte
 
-  mov bx, 0xC000
-  and bx, [rel var]
-  cmp bx, 0xC000
+_start:
+  mov bh, 0xC0  ; move a mascara 11000000b para bh
+  and bh, [rel var] ; zera todos os bytes do primeiro byte de var em bh, exceto seus dois bits mais significativos
+  cmp bh, 0x80 ; verifica se os dois bits mais significativos de bh são 10
+  jz one_byte ; caso sejam, significa que nosso caractere é representado por apenas 1 byte em utf-8
+  
+  mov bl, [rel var]
+  and bl,0xE0
+  cmp bl, 0xC0
   jz two_bytes
   
   mov bh, 0xF0
@@ -61,7 +60,6 @@ _start:
   cmp bh, 0xE0
   jz three_bytes
 
-  
 one_byte:
   mov al, [rel var]
   mov bh, 01111111b
@@ -72,16 +70,16 @@ one_byte:
 
 two_bytes:
 
-  mov ax, [rel var] ; move ax para var
+  mov ax, [rel var] ; move var para ax
   mov bl, 00111111b ; move a mascara 001111111b  para bh
   and al, bl ; retira 110 do inicio do primeiro bit
-  mov bh, al ; move a parte alta do caracter para bl
+  mov bh, al ; move a parte alta do caracter para bh
   shr bh, 2   ; remove os dois bits menos significativos de bl e shifta
   mov byte [rel buffer3], bl ; salva a parte do primeiro byte em buffer1
   shl al, 6 ; move os dois bits finais de ah para os dois bits mais significativos
 
   mov dl, 00111111b ; move 00111111b para dl
-  and ah, dl ; retira os dois bits mais significativos de al
+  and ah, dl ; retira os dois bits mais significativos de ah
   
   or ah, al ; une o byte 1 com o byte 2 respeitando a delimtacao de continuacao da utf-8
   mov byte [rel buffer4], ah
@@ -157,7 +155,7 @@ replacement:
   jmp replacement_done
 
 section_selected:
-  and al, [rel buffer3]
+  and al, [rel buffer4]
   cmp r8, 1
   jz replacement
   
@@ -205,7 +203,6 @@ imprima:
 
 
 fim:
-
   mov rax, 60
   xor rdi, rdi
   Syscall
