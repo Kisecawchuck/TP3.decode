@@ -2,137 +2,151 @@
 
 section .data
   new_line db 10
-  ;var dd  0xE282AC
   ;var dw 0xC3A9
-  var dd 'é'
+  ;var dd 'é'
   ;var dd '₹'
   ;var dd '€'
-  ;var dd '😂'
-  ;var db 'A'
-   msg db 'testeststs', 10
-  tam equ $ - msg
+  var dd '😂' ; 0x0001F602
+  ;var dd '😀'
+  ;var dd '💩'
+  ;var dd '中'
+  ;var dd '✓'
+  ;var db 'H'
 
 section .bss
   baixa resb 1
   alta  resb 2
 
   unicode_buffer resb 4
-  hex_buffer resw 1
+  word_buffer resw 6
 
 section .text
   global _start
   
 _start:
-  mov bh, 0xC0  ; move a mascara 11000000b para bh
-  and bh, [rel var] ; zera todos os bytes do primeiro byte de var em bh, exceto seus dois bits mais significativos
-  cmp bh, 0x80 ; verifica se os dois bits mais significativos de bh são 10
-  jz one_byte ; caso sejam, significa que nosso caractere é representado por apenas 1 byte em utf-8
-  
-  mov bl, [rel var]
-  and bl,0xE0
-  cmp bl, 0xC0
-  jz two_bytes
-  
-  mov bh, 0xF0
-  mov eax, [rel var]
-  and bh, al
-  cmp bh, 0xF0
-  jz four_bytes
 
-  mov bh, 0xE0
+  mov eax, [rel word_buffer]
+  xor [rel word_buffer], eax
+
+  mov bh, 0xF0
   mov eax, [rel var]; movi o primeiro byte de var para a parte alta de ax
   and bh, al
   cmp bh, 0xE0
   jz three_bytes
 
+  mov bh, 0xF8
+  mov eax, [rel var]
+  and bh, al
+  cmp bh, 0xF0
+  jz four_bytes
+
+  mov bl, [rel var]
+  and bl,0xE0
+  cmp bl, 0xC0
+  jz two_bytes
+
+  mov bh, 0xC0  ; move a mascara 11000000b para bh
+  and bh, [rel var] ; zera todos os bytes do primeiro byte de var em bh, exceto seus dois bits mais significativos
+  cmp bh, 0x80 ; verifica se os dois bits mais significativos de bh são 10
+  jz one_byte ; caso sejam, significa que nosso caractere é representado por apenas 1 byte em utf-8
+  
 one_byte:
+
   mov al, [rel var]
   mov bh, 01111111b
   and al, bh
   mov byte [rel unicode_buffer + 3], al
-  jmp convert_init
+  jmp init_loop
 
 two_bytes:
-
+  
   mov ax, [rel var] ; move var para ax
   mov bl, 00111111b ; move a mascara 001111111b  para bl
   and al, bl ; retira 110 do inicio do primeiro bit
   mov bh, al ; move a parte alta do caracter para bl
   shr bh, 2   ; remove os dois bits menos significativos de bh e shifta
-  mov byte [rel unicode_buffer + 2], bh ; salva a parte do primeiro byte em buffer1
+  mov byte [rel unicode_buffer + 1], bh ; salva a parte do primeiro byte em buffer1
   shl al, 6 ; move os dois bits finais de ah para os dois bits mais significativos
 
   mov dl, 00111111b ; move 00111111b para dl
   and ah, dl ; retira os dois bits mais significativos de ah
   
   or ah, al ; une o byte 1 com o byte 2 respeitando a delimtacao de continuacao da utf-8
-  mov byte [rel unicode_buffer + 3], ah
-  jmp convert_init
+  mov byte [rel unicode_buffer + 2], ah
+  jmp init_loop
 
 three_bytes:
-  mov bl, 00001111b ; move a mascara 000011111b  para bl
-  and al, bl ; retira 1110 do inicio do byte em ah
-  mov bh, al; move al para bh
-  shr bh, 2 ; desloca bh duas unidades para a direita
-  mov byte [rel unicode_buffer + 1], bh ; salva o valor do primeiro byte em buffer2
-  
-  shl al, 6 ; move os dois bits finais de al para os dois bits mais significativos de al
 
-  mov dl, 00111111b ; move a mascara 00111111b para dl
-  and ah, dl ; retira os dois bits mais significativos de ah
-
-  or ah, al ; une os dois bits menos significativos do  byte 1 com o byte 2 respeitando a delimitacao de continuacao da utf-8
-  mov bl, ah ; move ah para bl
-  shr bl, 2  ; desloca bl duas casas para direita, fazemos isso para desconsiderar os dois bits que serão colocados no byte 3 na hora de salvar o byte 2
-  mov byte [rel unicode_buffer + 2], bl ; salvamos o segundo byte do caracter em buffer3
-  shl ah, 6 ; faz com que os 2 bits menos significativos de ah se tornem os dois mais significativos de ah
+  mov eax, [rel var] ; mova var para eax
+  shl al, 4 ; remove 1110 do bit menos significativo e shifta ele 4 bits
   
-  mov al, ah ; move ah para al
-  mov ebx, [rel var] ; move o caracter salvo em var para ebx
-  shr ebx, 16; desloca o  primeiro byte da parte alta de ebx para bl
-  and bl, dl ; retira os dois bits mais significativos de bl
-  or bl, al ; une os dois bits menos significativos do  byte 2 com o byte 3 respeitando a delimitacao de conitnuacao da utf-8
-  mov byte [rel unicode_buffer + 3], bl ; salva o valor do ultimo byte do caracter em buffer4
-  jmp convert_init
+  mov dl, 00111111b ; mova a mascara 00111111b para dl
+  and ah, dl ; retiro 10 dos dois bits mais significativos de ah (onde o sgundo byte do nosso utf-8 está salvo)
+
+  mov bl, ah ; mova ah para bl
+  shr bl, 2 ; shifta bl dois bits para a direita (descartando-os)
+  or al, bl ; une o byte al com o byte bl (parte significativa do primeiro byte com a parte significativa do segundo byte de utf-8)
+  mov byte [rel unicode_buffer + 1], al ; salva o primeiro byte do unicode no buffer
+  
+  shl ah, 6
+  mov ebx, [rel var]
+  shr ebx, 16
+  and bl, dl ; zerei os dois bits mais significativos de bl
+  or bl, ah
+  mov byte [rel unicode_buffer + 2], bl
+
+  jmp init_loop
 
 four_bytes:
-  mov eax, [rel var]
+  mov eax, [rel var] ; al = 11110aaa, ah = 10bbbbbb
   mov bl, 00000111b
-  and al, bl
-  mov bh, al
-  shr bh, 2
-  mov byte [rel unicode_buffer], bh
-  shl al, 6
+  and al, bl ; 00000aaa
+  shl al, 2
+
+  mov dl, 001111111b
+  and ah, dl
+  mov bh, ah
+  shr bh, 4
+  or al, bh 
+  mov byte [rel unicode_buffer + 1], al
+
+  shl ah, 4
+
+  mov ebx, [rel var]
+  shr ebx, 16                ; al = 10cccccc, ah = 10dddddd
+
+  mov cl, bl
+  shr cl, 2
+
+  or ah, cl
+  mov byte [rel unicode_buffer + 2], ah
+  shl bl, 6
   
   mov dl, 00111111b
-  and ah, dl ; retira os dois bits mais significativos de ah
-  
-  or ah, al
-  mov byte [rel unicode_buffer + 1], ah
- 
-  mov eax, [rel var]
-  shr eax, 16
+  and bh, dl
+  or bh, bl
+  mov byte [rel unicode_buffer + 3], bh
 
-  and al, dl
-  mov bl, al
-  shr bl, 2
-  mov byte [rel unicode_buffer + 2], bl
-  shr al, 6
-  
-  and ah, dl
-  or ah, al
-  mov byte [rel unicode_buffer + 3], ah
+  jmp init_loop
+
+
+init_loop:
+  mov r13, -1
+  mov r14, 0
 
 convert_init:
-  mov r8, -1
+  inc r13 ; incrementa quando adicionamos mais um caractere a string final
+  cmp r13, 4
+  jz fim
+
   mov r12, 0
 
 inicio:
   cmp r12, 2
-  jz fim
+  jz convert_init
 
 byte_section:
-  cmp r12, 0
+  cmp r12, 1
   jz low_section
   jnz high_section
 
@@ -149,8 +163,8 @@ replacement:
   jmp replacement_done
 
 section_selected:
-  and al, [rel unicode_buffer + 2]
-  cmp r12, 1
+  and al, [unicode_buffer + r13]
+  cmp r12, 0
   jz replacement
   
 replacement_done:
@@ -179,23 +193,27 @@ replacement_done:
   mov byte [rel alta], al
   
 imprima:
+  lea r15, [word_buffer]
+  mov bx, [rel alta] 
+  mov [r15 + r14*2], bx 
 
-  mov rax, 1
-  mov rdi, 1
-  lea rsi, [rel alta]
-  mov rdx, 1
-  Syscall
-  
-  mov rax, 1
-  mov rdi, 1
-  mov rsi, new_line
-  mov rax, 1
-  Syscall
-  
   inc r12
+  inc r14
   jmp inicio
 
 fim:
+  mov rax, 1
+  mov rdi, 1
+  mov rsi, word_buffer
+  mov rdx, 16
+  Syscall
+
+  mov rax, 1
+  mov rdi, 1
+  mov rsi, new_line
+  mov rdx, 1
+  Syscall
+
   mov rax, 60
   xor rdi, rdi
   Syscall
