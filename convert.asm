@@ -5,8 +5,8 @@ section .data
   ;var dw 0xC3A9
   ;var dd 'é'
   ;var dd '₹'
-  ;var dd '€'
-  var dd '😂' ; 0x0001F602
+  var dd '€'
+  ;var dd '😂' ; 0x0001F602
   ;var dd '😀'
   ;var dd '💩'
   ;var dd '中'
@@ -15,9 +15,9 @@ section .data
 
 section .bss
   baixa resb 1
-  alta  resb 2
+  byte_atual  resb 2
 
-  unicode_buffer resb 4
+  unicode_buffer resb 3
   word_buffer resw 6
 
 section .text
@@ -27,26 +27,26 @@ _start:
 
   mov eax, [rel word_buffer]
   xor [rel word_buffer], eax
+  
+  mov eax, [rel var]
 
   mov bh, 0xF0
-  mov eax, [rel var]; movi o primeiro byte de var para a parte alta de ax
   and bh, al
   cmp bh, 0xE0
   jz three_bytes
 
   mov bh, 0xF8
-  mov eax, [rel var]
   and bh, al
   cmp bh, 0xF0
   jz four_bytes
 
-  mov bl, [rel var]
-  and bl,0xE0
-  cmp bl, 0xC0
+  mov bh, 0xE0
+  and bh, al
+  cmp bh, 0xC0
   jz two_bytes
 
   mov bh, 0xC0  ; move a mascara 11000000b para bh
-  and bh, [rel var] ; zera todos os bytes do primeiro byte de var em bh, exceto seus dois bits mais significativos
+  and bh, al ; zera todos os bytes do primeiro byte de var em bh, exceto seus dois bits mais significativos
   cmp bh, 0x80 ; verifica se os dois bits mais significativos de bh são 10
   jz one_byte ; caso sejam, significa que nosso caractere é representado por apenas 1 byte em utf-8
   
@@ -55,8 +55,8 @@ one_byte:
   mov al, [rel var]
   mov bh, 01111111b
   and al, bh
-  mov byte [rel unicode_buffer + 3], al
-  jmp init_loop
+  mov byte [rel unicode_buffer + 2], al
+  jmp conversao_hexadecimal
 
 two_bytes:
   
@@ -73,7 +73,7 @@ two_bytes:
   
   or ah, al ; une o byte 1 com o byte 2 respeitando a delimtacao de continuacao da utf-8
   mov byte [rel unicode_buffer + 2], ah
-  jmp init_loop
+  jmp conversao_hexadecimal
 
 three_bytes:
 
@@ -95,10 +95,11 @@ three_bytes:
   or bl, ah
   mov byte [rel unicode_buffer + 2], bl
 
-  jmp init_loop
+  jmp conversao_hexadecimal
 
 four_bytes:
-  mov eax, [rel var] ; al = 11110aaa, ah = 10bbbbbb
+
+  mov eax, [rel var] 
   mov bl, 00000111b
   and al, bl ; 00000aaa
   shl al, 2
@@ -108,42 +109,41 @@ four_bytes:
   mov bh, ah
   shr bh, 4
   or al, bh 
-  mov byte [rel unicode_buffer + 1], al
+  mov byte [rel unicode_buffer], al
 
   shl ah, 4
 
   mov ebx, [rel var]
-  shr ebx, 16                ; al = 10cccccc, ah = 10dddddd
-
+  shr ebx, 16               
   mov cl, bl
   shr cl, 2
 
   or ah, cl
-  mov byte [rel unicode_buffer + 2], ah
+  mov byte [rel unicode_buffer + 1], ah
   shl bl, 6
   
   mov dl, 00111111b
   and bh, dl
   or bh, bl
-  mov byte [rel unicode_buffer + 3], bh
+  mov byte [rel unicode_buffer + 2], bh
 
-  jmp init_loop
+  jmp conversao_hexadecimal
 
 
-init_loop:
+conversao_hexadecimal:
   mov r13, -1
   mov r14, 0
 
-convert_init:
+init_conversao_word:
   inc r13 ; incrementa quando adicionamos mais um caractere a string final
-  cmp r13, 4
+  cmp r13, 3
   jz fim
 
   mov r12, 0
 
-inicio:
+init_conversao_4bits:
   cmp r12, 2
-  jz convert_init
+  jz init_conversao_word
 
 byte_section:
   cmp r12, 1
@@ -190,16 +190,16 @@ replacement_done:
   jz equals_F
   
   add al, '0'
-  mov byte [rel alta], al
-  
-imprima:
+  mov byte [rel byte_atual], al
+
+salve_word:
   lea r15, [word_buffer]
-  mov bx, [rel alta] 
+  mov bx, [rel byte_atual] 
   mov [r15 + r14*2], bx 
 
   inc r12
   inc r14
-  jmp inicio
+  jmp init_conversao_4bits
 
 fim:
   mov rax, 1
@@ -219,25 +219,25 @@ fim:
   Syscall
 
 equals_A:
-  mov byte [rel alta], 'A'
-  jmp imprima
+  mov byte [rel byte_atual], 'A'
+  jmp salve_word
 
 equals_B:
-  mov byte [rel alta], 'B'
-  jmp imprima
+  mov byte [rel byte_atual], 'B'
+  jmp salve_word
 
 equals_C:
-  mov byte [rel alta], 'C'
-  jmp imprima
+  mov byte [rel byte_atual], 'C'
+  jmp salve_word
 
 equals_D:
-  mov byte [rel alta], 'D'
-  jmp imprima
+  mov byte [rel byte_atual], 'D'
+  jmp salve_word
 
 equals_E:
-  mov byte [rel alta], 'E'
-  jmp imprima
+  mov byte [rel byte_atual], 'E'
+  jmp salve_word
 
 equals_F:
-  mov byte [rel alta], 'F'
-  jmp imprima
+  mov byte [rel byte_atual], 'F'
+  jmp salve_word
