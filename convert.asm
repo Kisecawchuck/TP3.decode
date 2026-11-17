@@ -3,31 +3,39 @@
 section .data
   new_line db 10
   ;var dw 0xC3A9
+  ;var dd 'ç'
+  ;var dd 'א'
   ;var dd 'é'
   ;var dd '₹'
-  var dd '€'
+  ;var dd '€'
   ;var dd '😂' ; 0x0001F602
   ;var dd '😀'
   ;var dd '💩'
   ;var dd '中'
   ;var dd '✓'
-  ;var db 'H'
+  var db 'H'
 
 section .bss
   baixa resb 1
   byte_atual  resb 2
 
   unicode_buffer resb 3
-  word_buffer resw 6
+  word_buffer resw 13; 0xLFyyyyyyNUL
+  
+  tam_char resb 1
+  salvos resb 1
 
+  one_word_buffer resw 2;
+  two_word_buffer resw 4; 
+  three_word_buffer resw 6; 
+  
 section .text
   global _start
   
 _start:
 
-  mov eax, [rel word_buffer]
-  xor [rel word_buffer], eax
-  
+gera_string_hexadecimal:
+
   mov eax, [rel var]
 
   mov bh, 0xF0
@@ -52,30 +60,35 @@ _start:
   
 one_byte:
 
+  mov byte [tam_char], 1
+ 
   mov al, [rel var]
   mov bh, 01111111b
   and al, bh
-  mov byte [rel unicode_buffer + 2], al
+  mov byte [rel unicode_buffer], al
   jmp conversao_hexadecimal
 
 two_bytes:
+
+  mov byte [tam_char], 2
   
   mov ax, [rel var] ; move var para ax
   mov bl, 00111111b ; move a mascara 001111111b  para bl
   and al, bl ; retira 110 do inicio do primeiro bit
   mov bh, al ; move a parte alta do caracter para bl
   shr bh, 2   ; remove os dois bits menos significativos de bh e shifta
-  mov byte [rel unicode_buffer + 1], bh ; salva a parte do primeiro byte em buffer1
+  mov byte [rel unicode_buffer], bh ; salva a parte do primeiro byte em buffer1
   shl al, 6 ; move os dois bits finais de ah para os dois bits mais significativos
 
   mov dl, 00111111b ; move 00111111b para dl
   and ah, dl ; retira os dois bits mais significativos de ah
   
   or ah, al ; une o byte 1 com o byte 2 respeitando a delimtacao de continuacao da utf-8
-  mov byte [rel unicode_buffer + 2], ah
+  mov byte [rel unicode_buffer + 1], ah
   jmp conversao_hexadecimal
 
 three_bytes:
+  mov byte [tam_char], 2
 
   mov eax, [rel var] ; mova var para eax
   shl al, 4 ; remove 1110 do bit menos significativo e shifta ele 4 bits
@@ -86,18 +99,20 @@ three_bytes:
   mov bl, ah ; mova ah para bl
   shr bl, 2 ; shifta bl dois bits para a direita (descartando-os)
   or al, bl ; une o byte al com o byte bl (parte significativa do primeiro byte com a parte significativa do segundo byte de utf-8)
-  mov byte [rel unicode_buffer + 1], al ; salva o primeiro byte do unicode no buffer
+  mov byte [rel unicode_buffer], al ; salva o primeiro byte do unicode no buffer
   
   shl ah, 6
   mov ebx, [rel var]
   shr ebx, 16
   and bl, dl ; zerei os dois bits mais significativos de bl
   or bl, ah
-  mov byte [rel unicode_buffer + 2], bl
+  mov byte [rel unicode_buffer + 1], bl
 
   jmp conversao_hexadecimal
 
 four_bytes:
+
+  mov byte [tam_char], 4
 
   mov eax, [rel var] 
   mov bl, 00000111b
@@ -131,12 +146,42 @@ four_bytes:
 
 
 conversao_hexadecimal:
+
   mov r13, -1
   mov r14, 0
+  mov eax, [rel word_buffer]
+  xor [rel word_buffer], eax
+  
+  cmp byte [rel tam_char], 1
+  jz one_word_char
+
+  cmp byte [rel tam_char], 2
+  jz two_word_char
+
+  cmp byte [rel tam_char], 3
+  jz two_word_char
+
+  cmp byte [rel tam_char], 4
+  jz three_word_char
+
+one_word_char:
+  mov byte [salvos], 1
+  lea r15, [rel one_word_buffer]
+  jmp init_conversao_word
+
+two_word_char:
+  mov byte [rel salvos], 2
+  lea r15, [rel two_word_buffer]
+  jmp init_conversao_word
+
+three_word_char:
+  mov byte [rel salvos], 3
+  lea r15, [rel three_word_buffer]
+  jmp init_conversao_word
 
 init_conversao_word:
   inc r13 ; incrementa quando adicionamos mais um caractere a string final
-  cmp r13, 3
+  cmp r13b, [rel salvos]
   jz fim
 
   mov r12, 0
@@ -193,7 +238,6 @@ replacement_done:
   mov byte [rel byte_atual], al
 
 salve_word:
-  lea r15, [word_buffer]
   mov bx, [rel byte_atual] 
   mov [r15 + r14*2], bx 
 
@@ -204,8 +248,8 @@ salve_word:
 fim:
   mov rax, 1
   mov rdi, 1
-  mov rsi, word_buffer
-  mov rdx, 16
+  mov rsi, r15
+  mov rdx, 12
   Syscall
 
   mov rax, 1
