@@ -270,11 +270,11 @@ pula_zeros_esquerda:
   jmp pula_zeros_esquerda       ; adicionar os dígitos dentro de buffer ao pular para copia_digitos 
 
 copia_digitos:
-  cmp rcx, r10                  ; copiou todos os dígitos?
+  cmp rcx, r10              
   jge fim_string
-  mov ax, [rsi + rcx*2]         ; ax = word (dígito ASCII, 0) do buffer de saída
-  mov [rdi], ax                 ; grava a word em string_final
-  add rdi, 2                    ; próxima word de string_final
+  mov ax, [rsi + rcx*2]         
+  mov [rdi], ax                 
+  add rdi, 2                    
   inc rcx
   jmp copia_digitos
 
