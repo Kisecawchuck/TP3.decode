@@ -1,10 +1,12 @@
-
 section .data
   new_line db 10
   ;var dw 0xC3A9
   ;var dd 'ç'
   ;var dd 'א'
   ;var dd 'é'
+  ;var dd 'Σ'
+  ;var dd '県'
+  var dd '😎'
   ;var dd '₹'
   ;var dd '€'
   ;var dd '😂' ; 0x0001F602
@@ -13,22 +15,20 @@ section .data
   ;var dd '中'
   ;var dd '✓'
   ;var db 'H'
-  var dq '🍓'
+  ;var dq '🍓'
 
 section .bss
   baixa resb 1
   byte_atual  resb 2
 
   unicode_buffer resb 3
-  word_buffer resw 13; 0xLFyyyyyyNUL
-  
   tam_char resb 1
   salvos resb 1
 
-  one_word_buffer resw 2;
-  two_word_buffer resw 4; 
-  three_word_buffer resw 6; 
-  buffer resw 14
+  one_word_buffer resb 2;
+  two_word_buffer resb 4; 
+  three_word_buffer resb 6; 
+  buffer resb 14
 
 section .text
   global _start
@@ -153,8 +153,6 @@ conversao_hexadecimal:
 
   mov r9, -1
   mov r10, 0
-  mov eax, [rel word_buffer]
-  xor [rel word_buffer], eax
   
   cmp byte [rel tam_char], 1
   jz one_word_char
@@ -243,7 +241,7 @@ replacement_done:
 
 salve_word:
   mov bx, [rel byte_atual] 
-  mov [rsi + r10*2], bx 
+  mov [rsi + r10], bx 
 
   inc r8
   inc r10
@@ -254,17 +252,17 @@ salve_string_final:
 
   lea rdi, [rel buffer]         ; RDI = ponteiro de escrita em string_final
   mov byte [rdi], 'L'
-  mov byte [rdi + 2],'F'
-  mov byte [rdi + 4], '0'       
-  mov byte [rdi + 6], 'x'       
-  add rdi, 8                    ; RDI aponta para a parte onde começam os dígitos
+  mov byte [rdi + 1],'F'
+  mov byte [rdi + 2], '0'       
+  mov byte [rdi + 3], 'x'       
+  add rdi, 4                   ; RDI aponta para a parte onde começam os dígitos
   xor rcx, rcx                  ; RCX = índice do dígito lido do buffer de saída (rsi)
                                 ; (r10 = quantidade de dígitos gerados)
 pula_zeros_esquerda:
   lea rax, [r10 - 1]            ; o último dígito nunca é descartado (0 vira "0x0", não "0x")
   cmp rcx, rax                  ; caso 
   jge copia_digitos
-  cmp byte [rsi + rcx*2], '0'   ; pulamos cada dígito igual a zero até encontrar o
+  cmp byte [rsi + rcx], '0'     ; pulamos cada dígito igual a zero até encontrar o
   jnz copia_digitos             ; primeiro dígito diferente de '0': então começa a copiar
   inc rcx                       ; quando todos os zeros à esquerda estiverem descartados, começamos a 
   jmp pula_zeros_esquerda       ; adicionar os dígitos dentro de buffer ao pular para copia_digitos 
@@ -272,20 +270,18 @@ pula_zeros_esquerda:
 copia_digitos:
   cmp rcx, r10              
   jge fim_string
-  mov ax, [rsi + rcx*2]         
+  mov ax, [rsi + rcx]         
   mov [rdi], ax                 
-  add rdi, 2                    
+  add rdi, 1                    
   inc rcx
   jmp copia_digitos
 
 fim_string:
   mov byte [rdi], 'N'           ; escreve a string 'NUL' no final
-  mov byte [rdi + 2], 'U'
-  mov byte [rdi + 4], 'L'
+  mov byte [rdi + 1], 'U'
+  mov byte [rdi + 2], 'L'
   pop rbx 
   ret
-
-  ;commitar transforma em função e implementa a colocação de LF0x e NUL na string final
 
 fim:
   pop rbx
