@@ -3,11 +3,11 @@
 ; LITTE-ENDIAN - PRIMEIRO CARACTERE É SEMPRE O MENOS SIGNIFICATIVO
 ; EXEMPLO: '€' É SALVO EM UTF-8 COMO UM NÚMERO INTEIRO DE 32 BITS NA MEMÓRIA
 ; NA SEGUINTE ORDEM 0xAC82E2 ONDE E2 É SEU PRIMEIRO BYTE
-; SE FOR SALVO NA ORDEM ERRADA A FUNÇÃO NÃO FUNCIONARÁ !!!!
+; SE FOR SALVO NA ORDEM ERRADA A FUNÇÃO NÃO FUNCIONARÁ CORRETAMENTE !!!!
 
 section .data
   new_line db 10
-  var dd 0xAC82E2
+  ;var dd 0xAC82E2
   ;var dd 'ç'
   ;var dd 'א'
   ;var dd 'é'
@@ -22,7 +22,7 @@ section .data
   ;var dd '€'
   ;var dd '😂' ; 0x0001F602
   ;var dd '😀'
-  ;var dd '💩'
+  var dd '💩'
   ;var dd '中'
   ;var dd '✓'
   ;var db 'H'
@@ -180,20 +180,20 @@ conversao_hexadecimal:
 one_word_char:
   mov byte [salvos], 1
   lea rsi, [rel one_word_buffer]
-  jmp init_conversao_word
+  jmp init_conversao_digito
 
 two_word_char:
   mov byte [rel salvos], 2
   lea rsi, [rel two_word_buffer]
-  jmp init_conversao_word
+  jmp init_conversao_digito
 
 three_word_char:
   mov byte [rel salvos], 3
   lea rsi, [rel three_word_buffer]
-  jmp init_conversao_word
+  jmp init_conversao_digito
 
-init_conversao_word:
-  inc r9 ; incrementa quando adicionamos mais um caractere a string final
+init_conversao_digito:
+  inc r9 ; incrementa quando adicionamos mais um dígito a string final
   cmp r9b, [rel salvos]
   jz salve_string_final
 
@@ -201,7 +201,7 @@ init_conversao_word:
 
 init_conversao_4bits:
   cmp r8, 2
-  jz init_conversao_word
+  jz init_conversao_digito
 
 byte_section:
   cmp r8, 1
@@ -250,7 +250,7 @@ replacement_done:
   add al, '0'
   mov byte [rel byte_atual], al
 
-salve_word:
+salve_digito:
   mov bx, [rel byte_atual] 
   mov [rsi + r10], bx 
 
@@ -311,24 +311,24 @@ fim:
 
 equals_A:
   mov byte [rel byte_atual], 'A'
-  jmp salve_word
+  jmp salve_digito
 
 equals_B:
   mov byte [rel byte_atual], 'B'
-  jmp salve_word
+  jmp salve_digito
 
 equals_C:
   mov byte [rel byte_atual], 'C'
-  jmp salve_word
+  jmp salve_digito
 
 equals_D:
   mov byte [rel byte_atual], 'D'
-  jmp salve_word
+  jmp salve_digito
 
 equals_E:
   mov byte [rel byte_atual], 'E'
-  jmp salve_word
+  jmp salve_digito
 
 equals_F:
   mov byte [rel byte_atual], 'F'
-  jmp salve_word
+  jmp salve_digito
