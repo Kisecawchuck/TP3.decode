@@ -1,12 +1,23 @@
+; MUITO IMPORTANTE POR FAVOR!!! QUANDO SALVAR O CARACTERE EM VAR PARA USO DA FUNÇÃO,
+; SALVAR EXATAMENTE COMO UM CARACTERE É SALVO NA MEMÓRIA, OU SEJA, 
+; LITTE-ENDIAN - PRIMEIRO CARACTERE É SEMPRE O MENOS SIGNIFICATIVO
+; EXEMPLO: '€' É SALVO EM UTF-8 COMO UM NÚMERO INTEIRO DE 32 BITS NA MEMÓRIA
+; NA SEGUINTE ORDEM 0xAC82E2 ONDE E2 É SEU PRIMEIRO BYTE
+; SE FOR SALVO NA ORDEM ERRADA A FUNÇÃO NÃO FUNCIONARÁ !!!!
+
 section .data
   new_line db 10
-  ;var dw 0xC3A9
+  var dd 0xAC82E2
   ;var dd 'ç'
   ;var dd 'א'
   ;var dd 'é'
   ;var dd 'Σ'
   ;var dd '県'
-  var dd '😎'
+  ;var dd '😎'
+  ;var dd '🌿'
+  ;var dd 10
+  ;var dd 'á'
+  ;var dd 'O'
   ;var dd '₹'
   ;var dd '€'
   ;var dd '😂' ; 0x0001F602
