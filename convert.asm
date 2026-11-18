@@ -11,10 +11,10 @@ section .data
   ;var dd 'ç'
   ;var dd 'א'
   ;var dd 'é'
-  var dd 'Σ'
+  ;var dd 'Σ'
   ;var dd '県'
   ;var dd '😎'
-  ;var dd '🌿'
+  var dd '🌿'
   ;var dd 10
   ;var dd 'á'
   ;var dd 'O'
@@ -29,7 +29,6 @@ section .data
   ;var dq '🍓'
 
 section .bss
-  baixa resb 1
   byte_atual  resb 2
 
   unicode_buffer resb 3
@@ -40,18 +39,22 @@ section .bss
   two_word_buffer resb 4; 
   three_word_buffer resb 6; 
   buffer_hex resb 14
+
   caracter resb 4
 
 section .text
   global _start
   
 _start:
+
   mov dword [rel caracter], 0xA2BCE6
-  lea rdi, [rel caracter] ; rdi 
-  call gera_string_hexadecimal
+  lea rdi, [rel var] ; rdi 
+  call unircode_points
+  call gera_string_hexadecimal 
   jmp fim
  
-gera_string_hexadecimal:
+unircode_points:
+
   push rbx
   mov eax, [rdi]
 
@@ -83,7 +86,9 @@ one_byte:
   mov bh, 01111111b
   and al, bh
   mov byte [rel unicode_buffer], al
-  jmp conversao_hexadecimal
+
+  pop rbx
+  ret 
 
 two_bytes:
 
@@ -102,7 +107,8 @@ two_bytes:
   
   or ah, al ; une o byte 1 com o byte 2 respeitando a delimtacao de continuacao da utf-8
   mov byte [rel unicode_buffer + 1], ah
-  jmp conversao_hexadecimal
+  pop rbx
+  ret
 
 three_bytes:
   mov byte [tam_char], 2
@@ -124,8 +130,9 @@ three_bytes:
   and bl, dl ; zerei os dois bits mais significativos de bl
   or bl, ah
   mov byte [rel unicode_buffer + 1], bl
-
-  jmp conversao_hexadecimal
+  
+  pop rbx
+  ret
 
 four_bytes:
 
@@ -160,10 +167,13 @@ four_bytes:
   or bh, bl
   mov byte [rel unicode_buffer + 2], bh
 
-  jmp conversao_hexadecimal
+  pop rbx
+  ret
 
-conversao_hexadecimal:
 
+gera_string_hexadecimal:
+  push rbx
+  lea rdi, [rel unicode_buffer]
   mov r9, -1
   mov r10, 0
   
@@ -223,7 +233,7 @@ replacement:
   jmp replacement_done
 
 section_selected:
-  and al, [unicode_buffer + r9]
+  and al, [rdi + r9]
   cmp r8, 0
   jz replacement
   
