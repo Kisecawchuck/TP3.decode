@@ -1,4 +1,3 @@
-;Pega 4 bits e converte para hexadecimal
 
 section .data
   new_line db 10
@@ -8,12 +7,13 @@ section .data
   ;var dd 'é'
   ;var dd '₹'
   ;var dd '€'
-  ;var dd '😂' ; 0x0001F602
+  var dd '😂' ; 0x0001F602
   ;var dd '😀'
   ;var dd '💩'
   ;var dd '中'
   ;var dd '✓'
-  var db 'H'
+  ;var db 'H'
+  ;var dd '🍓'
 
 section .bss
   baixa resb 1
@@ -28,14 +28,14 @@ section .bss
   one_word_buffer resw 2;
   two_word_buffer resw 4; 
   three_word_buffer resw 6; 
-  
+  string_final resw 14
 section .text
   global _start
   
 _start:
 
 gera_string_hexadecimal:
-
+  push rbx
   mov eax, [rel var]
 
   mov bh, 0xF0
@@ -132,6 +132,7 @@ four_bytes:
   shr ebx, 16               
   mov cl, bl
   shr cl, 2
+  and cl, 0x0F
 
   or ah, cl
   mov byte [rel unicode_buffer + 1], ah
@@ -144,11 +145,10 @@ four_bytes:
 
   jmp conversao_hexadecimal
 
-
 conversao_hexadecimal:
 
-  mov r13, -1
-  mov r14, 0
+  mov r9, -1
+  mov r10, 0
   mov eax, [rel word_buffer]
   xor [rel word_buffer], eax
   
@@ -166,32 +166,32 @@ conversao_hexadecimal:
 
 one_word_char:
   mov byte [salvos], 1
-  lea r15, [rel one_word_buffer]
+  lea rsi, [rel one_word_buffer]
   jmp init_conversao_word
 
 two_word_char:
   mov byte [rel salvos], 2
-  lea r15, [rel two_word_buffer]
+  lea rsi, [rel two_word_buffer]
   jmp init_conversao_word
 
 three_word_char:
   mov byte [rel salvos], 3
-  lea r15, [rel three_word_buffer]
+  lea rsi, [rel three_word_buffer]
   jmp init_conversao_word
 
 init_conversao_word:
-  inc r13 ; incrementa quando adicionamos mais um caractere a string final
-  cmp r13b, [rel salvos]
+  inc r9 ; incrementa quando adicionamos mais um caractere a string final
+  cmp r9b, [rel salvos]
   jz fim
 
-  mov r12, 0
+  mov r8, 0
 
 init_conversao_4bits:
-  cmp r12, 2
+  cmp r8, 2
   jz init_conversao_word
 
 byte_section:
-  cmp r12, 1
+  cmp r8, 1
   jz low_section
   jnz high_section
 
@@ -208,8 +208,8 @@ replacement:
   jmp replacement_done
 
 section_selected:
-  and al, [unicode_buffer + r13]
-  cmp r12, 0
+  and al, [unicode_buffer + r9]
+  cmp r8, 0
   jz replacement
   
 replacement_done:
@@ -239,16 +239,19 @@ replacement_done:
 
 salve_word:
   mov bx, [rel byte_atual] 
-  mov [r15 + r14*2], bx 
+  mov [rsi + r10*2], bx 
 
-  inc r12
-  inc r14
+  inc r8
+  inc r10
   jmp init_conversao_4bits
 
+salve_string_final:
+
 fim:
+  pop rbx
   mov rax, 1
   mov rdi, 1
-  mov rsi, r15
+  mov rsi, rsi
   mov rdx, 12
   Syscall
 
