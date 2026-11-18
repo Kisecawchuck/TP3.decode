@@ -48,12 +48,15 @@ section .text
 _start:
 
   mov dword [rel caracter], 0xA2BCE6
+  
   lea rdi, [rel var] ; rdi 
-  call unircode_points
+  call unir_code_points
+
+  lea rdi, [rel unicode_buffer]
   call gera_string_hexadecimal 
   jmp fim
  
-unircode_points:
+unir_code_points:
 
   push rbx
   mov eax, [rdi]
@@ -170,10 +173,9 @@ four_bytes:
   pop rbx
   ret
 
-
 gera_string_hexadecimal:
+
   push rbx
-  lea rdi, [rel unicode_buffer]
   mov r9, -1
   mov r10, 0
   
