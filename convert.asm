@@ -262,11 +262,10 @@ salve_string_final:
   ; Vou tentar usar alguns registradores que ainda não usei diretamente
 
   lea rdi, [rel buffer]         ; RDI = ponteiro de escrita em string_final
-  mov byte [rdi], 'L'
-  mov byte [rdi + 1],'F'
-  mov byte [rdi + 2], '0'       
-  mov byte [rdi + 3], 'x'       
-  add rdi, 4                   ; RDI aponta para a parte onde começam os dígitos
+  mov byte [rdi], 10
+  mov byte [rdi + 1], '0'       
+  mov byte [rdi + 2], 'x'       
+  add rdi, 3                   ; RDI aponta para a parte onde começam os dígitos
   xor rcx, rcx                  ; RCX = índice do dígito lido do buffer de saída (rsi)
                                 ; (r10 = quantidade de dígitos gerados)
 pula_zeros_esquerda:
@@ -288,9 +287,7 @@ copia_digitos:
   jmp copia_digitos
 
 fim_string:
-  mov byte [rdi], 'N'           ; escreve a string 'NUL' no final
-  mov byte [rdi + 1], 'U'
-  mov byte [rdi + 2], 'L'
+  mov byte [rdi], 0        
   pop rbx 
   ret
 
