@@ -11,7 +11,7 @@ section .data
   ;var dd 'ç'
   ;var dd 'א'
   ;var dd 'é'
-  ;var dd 'Σ'
+  var dd 'Σ'
   ;var dd '県'
   ;var dd '😎'
   ;var dd '🌿'
@@ -22,7 +22,7 @@ section .data
   ;var dd '€'
   ;var dd '😂' ; 0x0001F602
   ;var dd '😀'
-  var dd '💩'
+  ;var dd '💩'
   ;var dd '中'
   ;var dd '✓'
   ;var db 'H'
@@ -39,13 +39,15 @@ section .bss
   one_word_buffer resb 2;
   two_word_buffer resb 4; 
   three_word_buffer resb 6; 
-  buffer resb 14
+  buffer_hex resb 14
+  caracter resb 4
 
 section .text
   global _start
   
 _start:
-  lea rdi, [rel var] ; rdi 
+  mov dword [rel caracter], 0xA2BCE6
+  lea rdi, [rel caracter] ; rdi 
   call gera_string_hexadecimal
   jmp fim
  
@@ -261,11 +263,10 @@ salve_digito:
 salve_string_final:
   ; Vou tentar usar alguns registradores que ainda não usei diretamente
 
-  lea rdi, [rel buffer]         ; RDI = ponteiro de escrita em string_final
-  mov byte [rdi], 10
-  mov byte [rdi + 1], '0'       
-  mov byte [rdi + 2], 'x'       
-  add rdi, 3                   ; RDI aponta para a parte onde começam os dígitos
+  lea rdi, [rel buffer_hex]         ; RDI = ponteiro de escrita em string_final
+  mov byte [rdi], '0'       
+  mov byte [rdi + 1], 'x'       
+  add rdi, 2                    ; RDI aponta para a parte onde começam os dígitos
   xor rcx, rcx                  ; RCX = índice do dígito lido do buffer de saída (rsi)
                                 ; (r10 = quantidade de dígitos gerados)
 pula_zeros_esquerda:
@@ -287,7 +288,8 @@ copia_digitos:
   jmp copia_digitos
 
 fim_string:
-  mov byte [rdi], 0        
+  mov byte [rdi], 10
+  mov byte [rdi + 1], 0        
   pop rbx 
   ret
 
@@ -295,8 +297,8 @@ fim:
   pop rbx
   mov rax, 1
   mov rdi, 1
-  mov rsi, buffer
-  mov rdx, 24
+  mov rsi, buffer_hex
+  mov rdx, 12
   Syscall
 
   mov rax, 1
