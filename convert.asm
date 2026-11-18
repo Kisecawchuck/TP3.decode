@@ -7,13 +7,13 @@ section .data
   ;var dd 'é'
   ;var dd '₹'
   ;var dd '€'
-  var dd '😂' ; 0x0001F602
+  ;var dd '😂' ; 0x0001F602
   ;var dd '😀'
   ;var dd '💩'
   ;var dd '中'
   ;var dd '✓'
   ;var db 'H'
-  ;var dd '🍓'
+  var dq '🍓'
 
 section .bss
   baixa resb 1
@@ -28,15 +28,19 @@ section .bss
   one_word_buffer resw 2;
   two_word_buffer resw 4; 
   three_word_buffer resw 6; 
-  string_final resw 14
+  buffer resw 14
+
 section .text
   global _start
   
 _start:
-
+  lea rdi, [rel var] ; rdi 
+  call gera_string_hexadecimal
+  jmp fim
+ 
 gera_string_hexadecimal:
   push rbx
-  mov eax, [rel var]
+  mov eax, [rdi]
 
   mov bh, 0xF0
   and bh, al
@@ -62,7 +66,7 @@ one_byte:
 
   mov byte [tam_char], 1
  
-  mov al, [rel var]
+  mov al, [rdi]
   mov bh, 01111111b
   and al, bh
   mov byte [rel unicode_buffer], al
@@ -72,7 +76,7 @@ two_bytes:
 
   mov byte [tam_char], 2
   
-  mov ax, [rel var] ; move var para ax
+  mov ax, [rdi] ; move var para ax
   mov bl, 00111111b ; move a mascara 001111111b  para bl
   and al, bl ; retira 110 do inicio do primeiro bit
   mov bh, al ; move a parte alta do caracter para bl
@@ -90,7 +94,7 @@ two_bytes:
 three_bytes:
   mov byte [tam_char], 2
 
-  mov eax, [rel var] ; mova var para eax
+  mov eax, [rdi] ; mova rdi para eax
   shl al, 4 ; remove 1110 do bit menos significativo e shifta ele 4 bits
   
   mov dl, 00111111b ; mova a mascara 00111111b para dl
@@ -102,7 +106,7 @@ three_bytes:
   mov byte [rel unicode_buffer], al ; salva o primeiro byte do unicode no buffer
   
   shl ah, 6
-  mov ebx, [rel var]
+  mov ebx, [rdi]
   shr ebx, 16
   and bl, dl ; zerei os dois bits mais significativos de bl
   or bl, ah
@@ -114,7 +118,7 @@ four_bytes:
 
   mov byte [tam_char], 4
 
-  mov eax, [rel var] 
+  mov eax, [rdi] 
   mov bl, 00000111b
   and al, bl ; 00000aaa
   shl al, 2
@@ -128,7 +132,7 @@ four_bytes:
 
   shl ah, 4
 
-  mov ebx, [rel var]
+  mov ebx, [rdi]
   shr ebx, 16               
   mov cl, bl
   shr cl, 2
@@ -182,7 +186,7 @@ three_word_char:
 init_conversao_word:
   inc r9 ; incrementa quando adicionamos mais um caractere a string final
   cmp r9b, [rel salvos]
-  jz fim
+  jz salve_string_final
 
   mov r8, 0
 
@@ -246,13 +250,49 @@ salve_word:
   jmp init_conversao_4bits
 
 salve_string_final:
+  ; Vou tentar usar alguns registradores que ainda não usei diretamente
+
+  lea rdi, [rel buffer]         ; RDI = ponteiro de escrita em string_final
+  mov byte [rdi], 'L'
+  mov byte [rdi + 2],'F'
+  mov byte [rdi + 4], '0'       
+  mov byte [rdi + 6], 'x'       
+  add rdi, 8                    ; RDI aponta para a parte onde começam os dígitos
+  xor rcx, rcx                  ; RCX = índice do dígito lido do buffer de saída (rsi)
+                                ; (r10 = quantidade de dígitos gerados)
+pula_zeros_esquerda:
+  lea rax, [r10 - 1]            ; o último dígito nunca é descartado (0 vira "0x0", não "0x")
+  cmp rcx, rax                  ; caso 
+  jge copia_digitos
+  cmp byte [rsi + rcx*2], '0'   ; pulamos cada dígito igual a zero até encontrar o
+  jnz copia_digitos             ; primeiro dígito diferente de '0': então começa a copiar
+  inc rcx                       ; quando todos os zeros à esquerda estiverem descartados, começamos a 
+  jmp pula_zeros_esquerda       ; adicionar os dígitos dentro de buffer ao pular para copia_digitos 
+
+copia_digitos:
+  cmp rcx, r10                  ; copiou todos os dígitos?
+  jge fim_string
+  mov ax, [rsi + rcx*2]         ; ax = word (dígito ASCII, 0) do buffer de saída
+  mov [rdi], ax                 ; grava a word em string_final
+  add rdi, 2                    ; próxima word de string_final
+  inc rcx
+  jmp copia_digitos
+
+fim_string:
+  mov byte [rdi], 'N'           ; escreve a string 'NUL' no final
+  mov byte [rdi + 2], 'U'
+  mov byte [rdi + 4], 'L'
+  pop rbx 
+  ret
+
+  ;commitar transforma em função e implementa a colocação de LF0x e NUL na string final
 
 fim:
   pop rbx
   mov rax, 1
   mov rdi, 1
-  mov rsi, rsi
-  mov rdx, 12
+  mov rsi, buffer
+  mov rdx, 24
   Syscall
 
   mov rax, 1
