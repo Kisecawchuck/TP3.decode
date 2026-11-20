@@ -1,23 +1,52 @@
 ; MUITO IMPORTANTE POR FAVOR!!! QUANDO SALVAR O CARACTERE EM VAR PARA USO DA FUNÇÃO,
-; SALVAR EXATAMENTE COMO UM CARACTERE É SALVO NA MEMÓRIA, OU SEJA, 
-; LITTE-ENDIAN - PRIMEIRO CARACTERE É SEMPRE O MENOS SIGNIFICATIVO
+; SALVAR EXATAMENTE COMO UM CARACTERE É SALVO NA MEMÓRIA, OU SEJA,
+; LITTLE-ENDIAN - PRIMEIRO BYTE É SEMPRE O MENOS SIGNIFICATIVO
 ; EXEMPLO: '€' É SALVO EM UTF-8 COMO UM NÚMERO INTEIRO DE 32 BITS NA MEMÓRIA
 ; NA SEGUINTE ORDEM 0xAC82E2 ONDE E2 É SEU PRIMEIRO BYTE
 ; SE FOR SALVO NA ORDEM ERRADA A FUNÇÃO NÃO FUNCIONARÁ CORRETAMENTE !!!!
 
+; nibble = (4 bits)
+; Converte um caractere codificado em UTF-8 para uma STRING com a
+; representação hexadecimal do seu unicode, exemplo:  '🍓' = bytes UTF-8  F0 9F 8D 93  vira "0x1F353"  (U+1F353)
+
+; Passos: 
+; 1. unir_code_points lê os 4 bytes de [rdi] em EAX. Como x86 é little-endian, usarei a mesma notação na minha função, 
+; o PRIMEIRO byte UTF-8 do caractere fica em AL, o segundo em AH, e assim por diante.
+
+; 2. Olha os bits mais significativos do primeiro byte (AL) para descobrir
+; quantos bytes o caractere ocupa em UTF-8:
+; 0xxxxxxx            -> 1 byte
+; 110xxxxx 10xxxxxx   -> 2 bytes
+; 1110xxxx 10xxxxxx 10xxxxxx   -> 3 bytes
+; 11110xxx 10xxxxxx 10xxxxxx 10xxxxxx  -> 4 bytes
+
+; 3. Remove os prefixos (110, 1110, 11110 e os 10 de continuação) e junta os bits úteis, formando o unicode em unicode_buffer
+
+; 4. gera_string_hexadecimal converte cada byte de unicode_buffer em 2
+; dígitos hexadecimais ASCII e os salva em um dos buffers one/two/three_word_buffer escolhido conforme tam_char.
+
+; 5. Salva em 'buffer_hex' a string "0x" + dígitos (descartando os zeros a esquerda, mas sempre mantendo ao menos 1 dígito) + LF + NUL.
+
+; Obs:
+;  tam_char : seletor de qual buffer de saída usar. Vale 1, 2 ou 4:
+;  1 -> codepoint em 1 byte  (caractere UTF-8 de 1 byte)
+;  2 -> codepoint em 2 bytes (caracteres UTF-8 de 2 e de 3 bytes)
+;  4 -> codepoint em 3 bytes (caractere UTF-8 de 4 bytes)
+
 section .data
-  new_line db 10
-  ;var dd 0xAC82E2
+  new_line db 10      
+
+  ;var dd 0xAC82E2              
   ;var dd 'ç'
   ;var dd 'א'
   ;var dd 'é'
   ;var dd 'Σ'
   ;var dd '県'
   ;var dd '😎'
-  var dd '🌿'
-  ;var dd 10
+  ;var dd '🌿'
+  ;var dd 10                    
   ;var dd 'á'
-  ;var dd 'O'
+  ;var dd 'O'                    
   ;var dd '₹'
   ;var dd '€'
   ;var dd '😂' ; 0x0001F602
@@ -26,232 +55,263 @@ section .data
   ;var dd '中'
   ;var dd '✓'
   ;var db 'H'
-  ;var dq '🍓'
+  var dq '🍓'
 
 section .bss
-  byte_atual  resb 2
+  byte_atual  resb 1            ; guarda o dígito hex ASCII atual 
 
-  unicode_buffer resb 3
-  tam_char resb 1
-  salvos resb 1
+  unicode_buffer resb 3         ; codepoint, byte mais significativo primeiro
+                                ; (até 3 bytes, pois o máximo é U+10FFFF)
+  tam_char resb 1               ; seletor do buffer de saída (1, 2 ou 4)
+  salvos resb 1                 ; quantidade de bytes válidos em unicode_buffer
 
-  one_word_buffer resb 2;
-  two_word_buffer resb 4; 
-  three_word_buffer resb 6; 
-  buffer_hex resb 14
+  one_word_buffer resb 2;       ; dígitos para 1 byte  -> 2 dígitos hex
+  two_word_buffer resb 4;       ; dígitos para 2 bytes -> 4 dígitos hex
+  three_word_buffer resb 6;     ; dígitos para 3 bytes -> 6 dígitos hex
+  buffer_hex resb 16            ; string final: "0x" + dígitos + LF + NUL (no máximo 10 bytes)
 
-  caracter resb 4
+  caracter resb 4       
 
 section .text
   global _start
-  
+
 _start:
 
-  mov dword [rel caracter], 0xA2BCE6
-  
-  lea rdi, [rel var] ; rdi 
+  mov dword [rel caracter], 0xA2BCE6 
+
+  lea rdi, [rel var]
   call unir_code_points
 
   lea rdi, [rel unicode_buffer]
   call gera_string_hexadecimal 
+
   jmp fim
- 
+
+
+; unir_code_points
+;  Entrada: RDI = endereço do caractere UTF-8 (4 bytes lidos em EAX)
+;  Saída  : unicode_buffer (codepoint já devidamente unido) e  tam_char = seletor de tamanho (1, 2 ou 4)
+
 unir_code_points:
 
-  push rbx
-  mov eax, [rdi]
+  push rbx                      ; RBX salva RBX
+  mov eax, [rdi]                ; EAX = os 4 bytes do caractere; AL = primeiro byte UTF-8
 
-  mov bh, 0xF0
-  and bh, al
-  cmp bh, 0xE0
+  ; 1110xxxx -> 3 bytes
+  mov bh, 0xF0                  ; máscara 11110000b
+  and bh, al                    ; isola os 4 bits mais significativos do primeiro byte
+  cmp bh, 0xE0                  ; são 1110 ?
   jz three_bytes
 
-  mov bh, 0xF8
-  and bh, al
-  cmp bh, 0xF0
+  ; 11110xxx -> 4 bytes
+  mov bh, 0xF8                  ; máscara 11111000b
+  and bh, al                    ; isola os 5 bits mais significativos do primeiro byte
+  cmp bh, 0xF0                  ; são 11110 ?
   jz four_bytes
 
-  mov bh, 0xE0
-  and bh, al
-  cmp bh, 0xC0
+  ; 110xxxxx -> 2 bytes
+  mov bh, 0xE0                  ; máscara 11100000b
+  and bh, al                    ; isola os 3 bits mais significativos do primeiro byte
+  cmp bh, 0xC0                  ; são 110 ?
   jz two_bytes
-
-  mov bh, 0xC0  ; move a mascara 11000000b para bh
-  and bh, al ; zera todos os bytes do primeiro byte de var em bh, exceto seus dois bits mais significativos
-  cmp bh, 0x80 ; verifica se os dois bits mais significativos de bh são 10
-  jz one_byte ; caso sejam, significa que nosso caractere é representado por apenas 1 byte em utf-8
   
+  ; 0xxxxxxx -> 1 byte
+  mov bh, 0xC0                  ; move a mascara 11000000b para bh
+  and bh, al                    ; isola os 2 bits mais significativos do primeiro byte
+  cmp bh, 0x80                  ; são 10 ?
+  jz one_byte                   
+
+
+; Caractere de 1 byte: 0xxxxxxx
 one_byte:
 
-  mov byte [tam_char], 1
- 
-  mov al, [rdi]
-  mov bh, 01111111b
-  and al, bh
-  mov byte [rel unicode_buffer], al
+  mov byte [tam_char], 1        ; seletor = 1 (unicode cabe em 1 byte)
 
-  pop rbx
-  ret 
+  mov al, [rdi]                 ; AL = único byte UTF-8
+  mov bh, 01111111b             ; mova a máscara para bh
+  and al, bh                    ; garante que o bit mais significativo seja igual a 0
+  mov byte [rel unicode_buffer], al 
 
+  pop rbx                       ; restaura RBX
+  ret
+
+; Caractere de 2 bytes: 1100xxxx 10xxxxxx
 two_bytes:
 
-  mov byte [tam_char], 2
-  
-  mov ax, [rdi] ; move var para ax
-  mov bl, 00111111b ; move a mascara 001111111b  para bl
-  and al, bl ; retira 110 do inicio do primeiro bit
-  mov bh, al ; move a parte alta do caracter para bl
-  shr bh, 2   ; remove os dois bits menos significativos de bh e shifta
-  mov byte [rel unicode_buffer], bh ; salva a parte do primeiro byte em buffer1
-  shl al, 6 ; move os dois bits finais de ah para os dois bits mais significativos
+  mov byte [tam_char], 2        ; seletor = 2: o unicode ocupa 2 bytes em unicode_buffer 
 
-  mov dl, 00111111b ; move 00111111b para dl
-  and ah, dl ; retira os dois bits mais significativos de ah
-  
-  or ah, al ; une o byte 1 com o byte 2 respeitando a delimtacao de continuacao da utf-8
-  mov byte [rel unicode_buffer + 1], ah
-  pop rbx
+  mov ax, [rdi]                 ; le os 2 primeiros bytes do caractere (little-endian):
+                                ; AL = primeiro byte, AH = segundo byte 
+
+  mov bl, 00111111b             ; BL = máscara 0x3F (mantm os 6 bits de baixo)
+  and al, bl                    ; remove o prefixo 110 (o bit 5 do prefixo já vale 0)
+                                ; AL = 000aaaaa
+  mov bh, al                    ; BH = cópia de AL
+  shr bh, 2                     ; descarta os dois bits menos significativos de bh (eles vão para o byte baixo)
+                                ; BH = 00000aaa = byte ALTO
+  mov byte [rel unicode_buffer], bh   ; move o primeiro byte do unicode para unicode_buffer
+  shl al, 6                     ; move os dois bits menos signifcativos de al para as posições mais significativas
+                                ; AL = aa000000 
+
+  mov dl, 00111111b             ; DL = máscara 0x3F
+  and ah, dl                    ; remove o prefixo 10 do segundo byte
+                                ; AH = 00bbbbbb 
+
+  or ah, al                     ; coloca os dois bits salvos em al no byte baixo
+                                ; AH =  aabbbbbb = byte BAIXO
+  mov byte [rel unicode_buffer + 1], ah   ; move o segundo byte do unicode para unicode_buffer
+  pop rbx                       ; restaura RBX
   ret
 
+
+; Caractere de 3 bytes: 1110aaaa 10bbbbbb 10cccccc -> aaaabbbb bbcccccc
 three_bytes:
-  mov byte [tam_char], 2
+  mov byte [tam_char], 2        ; seletor = 2: o unicode ocupa 2 bytes em
+                                ; unicode_buffer (usa o memsmo caso de 2 bytes)
+  mov eax, [rdi] ; AL = 1110aaaa, AH = 10bbbbbb, byte 3 = 10cccccc
+  shl al, 4                     ; descarta o prefixo 1110 e sobe aaaa para o nibble (4 bits) alto: AL = aaaa0000
 
-  mov eax, [rdi] ; mova rdi para eax
-  shl al, 4 ; remove 1110 do bit menos significativo e shifta ele 4 bits
-  
-  mov dl, 00111111b ; mova a mascara 00111111b para dl
-  and ah, dl ; retiro 10 dos dois bits mais significativos de ah (onde o sgundo byte do nosso utf-8 está salvo)
+  mov dl, 00111111b             ; máscara 00111111b
+  and ah, dl                    ; remoe o prefixo 10 do segundo byte: AH = 00bbbbbb
 
-  mov bl, ah ; mova ah para bl
-  shr bl, 2 ; shifta bl dois bits para a direita (descartando-os)
-  or al, bl ; une o byte al com o byte bl (parte significativa do primeiro byte com a parte significativa do segundo byte de utf-8)
-  mov byte [rel unicode_buffer], al ; salva o primeiro byte do unicode no buffer
-  
-  shl ah, 6
-  mov ebx, [rdi]
-  shr ebx, 16
-  and bl, dl ; zerei os dois bits mais significativos de bl
-  or bl, ah
-  mov byte [rel unicode_buffer + 1], bl
-  
-  pop rbx
+  mov bl, ah ; copia AH para BL
+  shr bl, 2                     ; BL = 0000bbbb descarta os 2 bits mais baixos de bbbbbb
+  or al, bl                     ; AL = aaaabbbb
+  mov byte [rel unicode_buffer], al ; move o primeiro byte do unicode para unicode_buffer
+
+  shl ah, 6                     ; AH = bb000000 os 2 bits mais baixos de bbbbbb sobem para os mais significativos
+  mov ebx, [rdi]                ; guarda o valor do caractere UTF-8 em ebx
+  shr ebx, 16                   ; shiftamos para salvar: BL = 10cccccc (terceiro byte UTF-8)
+  and bl, dl                    ; zera os dois bits mais significativos de BL -> BL = 00cccccc
+  or bl, ah                     ; BL = bbcccccc
+  mov byte [rel unicode_buffer + 1], bl ; move o segundo byte do unicode para unicode_buffer
+
+  pop rbx                       ; restaura RBX
   ret
 
+; Caractere de 4 bytes: 11110aaa 10bbbbbb 10cccccc 10dddddd ->  000aaabb bbbbcccc ccdddddd
 four_bytes:
 
-  mov byte [tam_char], 4
+  mov byte [tam_char], 4        ; seletor = 4 o codepoint ocupa 3 bytes em unicode_buffer
 
-  mov eax, [rdi] 
+  mov eax, [rdi]                ; AL = 11110aaa, AH = 10bbbbbb, byte 3 = 10cccccc, byte 4 = 10dddddd
   mov bl, 00000111b
-  and al, bl ; 00000aaa
-  shl al, 2
+  and al, bl ; AL = 00000aaa remove o prefixo 11110
+  shl al, 2  ; AL = 000aaa00
 
-  mov dl, 001111111b
-  and ah, dl
+  mov dl, 001111111b            ; aplicar a máscara de dl em AH = 10bbbbbb o resultado é 00bbbbbb
+  and ah, dl                    ; AH = 00bbbbbb
   mov bh, ah
-  shr bh, 4
-  or al, bh 
-  mov byte [rel unicode_buffer], al
+  shr bh, 4                     ; BH = 000000bb move os 2 bits mais significativos de bbbbbb para os menos significativos
+  or al, bh                     ; AL = 000aaabb
 
-  shl ah, 4
+  mov byte [rel unicode_buffer], al   ; move o primeiro byte do unicode para unicode_buffer
 
-  mov ebx, [rdi]
-  shr ebx, 16               
+  shl ah, 4                     ; AH = bbbb0000 os 4 bits baixos de bbbbbb sobem para o nibble alto
+
+  mov ebx, [rdi]                ; guardamos o caracter UTF-8 em ebx
+  shr ebx, 16                   ; shiftamos para salvar BL = 10cccccc (terceiro byte UTF-8), BH = 10dddddd (quarto byte UTF-8)
   mov cl, bl
-  shr cl, 2
-  and cl, 0x0F
+  shr cl, 2                     ; descartamos os dois bits menos significativos de cl, CL = 0010cccc  o bit 5 vem do prefixo 10 do terceiro byte
+  and cl, 0x0F                  ; CL = 0000cccc  descarta o bit 5 vindo do prefixo 10
 
-  or ah, cl
-  mov byte [rel unicode_buffer + 1], ah
-  shl bl, 6
-  
+  or ah, cl                     ; AH = bbbbcccc 
+  mov byte [rel unicode_buffer + 1], ah   ; move o segundo byte do unicode para unicode_buffer
+  shl bl, 6                     ; BL = cc000000 2 bits mais baixos de cccccc sobem para os mais significativos
+
   mov dl, 00111111b
-  and bh, dl
-  or bh, bl
-  mov byte [rel unicode_buffer + 2], bh
+  and bh, dl                    ; BH = 00dddddd remove o prefixo 10 de bh
+  or bh, bl                     ; BH = ccdddddd 
 
-  pop rbx
+  mov byte [rel unicode_buffer + 2], bh ; move o terceiro byte do unicode para unicode_buffer
+
+  pop rbx                       ; restaura RBX
   ret
+
+;Entrada: RDI = endereço do unicode (usar unicode_buffer para a tarefa); usa tam_char
+;Saída  : buffer_hex = "0x" + dígitos hex sem zeros à esquerda + LF + NUL
 
 gera_string_hexadecimal:
 
-  push rbx
-  mov r9, -1
-  mov r10, 0
-  
+  push rbx                      ; Salvar o valor de rbx na pilha, pois ele é sobrescrito na execução da função
+  mov r9, -1                    ; índice do byte atual em unicode_buffer
+  mov r10, 0                    ; dígito atual para salvar no buffer final
+
+  ; Escolhe o buffer usado para salvar os dígitos dependendo do valor de tam_char.
+
   cmp byte [rel tam_char], 1
   jz one_word_char
 
   cmp byte [rel tam_char], 2
   jz two_word_char
 
-  cmp byte [rel tam_char], 3
-  jz two_word_char
-
   cmp byte [rel tam_char], 4
   jz three_word_char
 
-one_word_char:
+one_word_char:                  ; 1 byte no buffer -> 2 dígitos hex
   mov byte [salvos], 1
   lea rsi, [rel one_word_buffer]
   jmp init_conversao_digito
 
-two_word_char:
+two_word_char:                  ; 2 bytes no buffer -> 4 dígitos hex
   mov byte [rel salvos], 2
   lea rsi, [rel two_word_buffer]
   jmp init_conversao_digito
 
-three_word_char:
+three_word_char:                ; 3 bytes no buffer -> 6 dígitos hex
   mov byte [rel salvos], 3
   lea rsi, [rel three_word_buffer]
   jmp init_conversao_digito
 
+; percorrer os bytes de unicode_buffer
 init_conversao_digito:
-  inc r9 ; incrementa quando adicionamos mais um dígito a string final
-  cmp r9b, [rel salvos]
-  jz salve_string_final
+  inc r9                        ; vai para o próximo byte de unicode_buffer
+  cmp r9b, [rel salvos]         ; já procesou todos os bytes?
+  jz salve_string_final         ; sim: salva a string final com "0x"
 
-  mov r8, 0
+  mov r8, 0                     ; recomeça pelo nibble ALTO do novo byte
 
+; converter um nibble (4 bits), alto e baixo, um por vez
 init_conversao_4bits:
-  cmp r8, 2
-  jz init_conversao_digito
+  cmp r8, 2                     ; os dois nibbles deste byte já foram convertidos?
+  jz init_conversao_digito      ; sim: vai para o próximo byte
 
 byte_section:
   cmp r8, 1
-  jz low_section
-  jnz high_section
+  jz low_section                ; r8 = 1 -> nibble baixo
+  jnz high_section              ; r8 = 0 -> nibble alto
 
 low_section:
-  mov al, 0x0F
+  mov al, 0x0F                  ; máscara para o nibble baixo
   jmp section_selected
 
 high_section:
-  mov al, 0xF0 
-  jmp section_selected  
+  mov al, 0xF0                  ; máscara para o nibble alto
+  jmp section_selected
 
-replacement:
-  shr al, 4
+replacement:                    ; chamado só para o nibble alto
+  shr al, 4                     ; desloca o nibble alto para a posição baixa
   jmp replacement_done
 
 section_selected:
-  and al, [rdi + r9]
-  cmp r8, 0
-  jz replacement
-  
-replacement_done:
-  cmp al, 16
-  jge fim
+  and al, [rdi + r9]            ; AL = nibble selecionado do byte atual do codepoint
+  cmp r8, 0                     ; é o nibble alto?
+  jz replacement                ; sim: precisa deslocar 4 bits para a direita
+                                ; não (nibble baixo): segue direto para replacement_done
 
+replacement_done:
+  ; cmp al, 16              
+
+  ; Valores 10 a 15 viram as letras A-F
   cmp al, 10
   jz equals_A
-  
+
   cmp al, 11
   jz equals_B
 
   cmp al, 12
   jz equals_C
-  
+
   cmp al, 13
   jz equals_D
 
@@ -260,57 +320,60 @@ replacement_done:
 
   cmp al, 15
   jz equals_F
-  
-  add al, '0'
-  mov byte [rel byte_atual], al
 
+  add al, '0'                   ; valores 0 a 9 viram os caracteres '0'-'9'
+  mov byte [rel byte_atual], al ; guarda o dgito ASCII em byte_atual
+
+; Grava o dígito no buffer de dígitos
+; Vou tentar usar registradores que ainda não usei diretamente
 salve_digito:
-  mov bx, [rel byte_atual] 
-  mov [rsi + r10], bx 
+  mov bl, [rel byte_atual]      ; BL = dígito ASCII
+  mov [rsi + r10], bl           ; grava 1 byte (o dígito) em rsi+r10
 
-  inc r8
-  inc r10
+  inc r8                        ; próximo nibble (4 bits) do mesmo byte
+  inc r10                       ; próxima posição livre no buffer de dígitos
   jmp init_conversao_4bits
 
+; Salva a string final em buffer_hex: "0x" + dígitos + LF + NUL
 salve_string_final:
-  ; Vou tentar usar alguns registradores que ainda não usei diretamente
 
-  lea rdi, [rel buffer_hex]         ; RDI = ponteiro de escrita em string_final
-  mov byte [rdi], '0'       
-  mov byte [rdi + 1], 'x'       
-  add rdi, 2                    ; RDI aponta para a parte onde começam os dígitos
-  xor rcx, rcx                  ; RCX = índice do dígito lido do buffer de saída (rsi)
+  lea rdi, [rel buffer_hex]     ; RDI = ponteiro para escrever em buffer_hex
+
+  mov byte [rdi], '0'           ; começa com o prefixo "0x"
+  mov byte [rdi + 1], 'x'
+
+  add rdi, 2                    ; RDI aponta para a parte onde começarão os dígitos
+  xor rcx, rcx                  ; RCX = índice do dígito lido do buffer de dlgitos (rsi)
                                 ; (r10 = quantidade de dígitos gerados)
 pula_zeros_esquerda:
-  lea rax, [r10 - 1]            ; o último dígito nunca é descartado (0 vira "0x0", não "0x")
-  cmp rcx, rax                  ; caso 
+  lea rax, [r10 - 1]            ; assim funcionou
+  cmp rcx, rax                  ; chegou ao ultimo dígito?
   jge copia_digitos
   cmp byte [rsi + rcx], '0'     ; pulamos cada dígito igual a zero até encontrar o
-  jnz copia_digitos             ; primeiro dígito diferente de '0': então começa a copiar
-  inc rcx                       ; quando todos os zeros à esquerda estiverem descartados, começamos a 
-  jmp pula_zeros_esquerda       ; adicionar os dígitos dentro de buffer ao pular para copia_digitos 
+  jnz copia_digitos             ; primeiro dígito diferente de 0, então comecamos a copiar
+  inc rcx                       ; os dígitos no buffer final
+  jmp pula_zeros_esquerda       ; quando acabarem os zeros, segue para copia_digitos
 
 copia_digitos:
-  cmp rcx, r10              
+  cmp rcx, r10                  ; copiou todos os dígitos?
   jge fim_string
-  mov ax, [rsi + rcx]         
-  mov [rdi], ax                 
-  add rdi, 1                    
+  mov al, [rsi + rcx]           ; AL = dígito ASCII
+  mov [rdi], al                 ; grava o dígito em buffer_hex
+  add rdi, 1                    ; avnça para a próxima posição de buffer_hex
   inc rcx
   jmp copia_digitos
 
 fim_string:
-  mov byte [rdi], 10
-  mov byte [rdi + 1], 0        
-  pop rbx 
+  mov byte [rdi], 10            ; LF depois do último dígito
+  mov byte [rdi + 1], 0         ; NUL
+  pop rbx                       ; restaura RBX
   ret
 
 fim:
-  pop rbx
-  mov rax, 1
-  mov rdi, 1
-  mov rsi, buffer_hex
-  mov rdx, 12
+  mov rax, 1                   
+  mov rdi, 1                    
+  mov rsi, buffer_hex           
+  mov rdx, 12                  
   Syscall
 
   mov rax, 1
@@ -319,30 +382,35 @@ fim:
   mov rdx, 1
   Syscall
 
-  mov rax, 60
-  xor rdi, rdi
+  ; exit(0)
+  mov rax, 60                   
+  xor rdi, rdi                  
   Syscall
 
-equals_A:
+
+; Rótulos auxiliares: guardam a letra hexadecimal em byte_atual
+; e voltam para salve_digito
+
+equals_A:                       ; nibble = 10
   mov byte [rel byte_atual], 'A'
   jmp salve_digito
 
-equals_B:
+equals_B:                       ; nibble = 11
   mov byte [rel byte_atual], 'B'
   jmp salve_digito
 
-equals_C:
+equals_C:                       ; nibble = 12
   mov byte [rel byte_atual], 'C'
   jmp salve_digito
 
-equals_D:
+equals_D:                       ; nibble = 13
   mov byte [rel byte_atual], 'D'
   jmp salve_digito
 
-equals_E:
+equals_E:                       ; nibble = 14
   mov byte [rel byte_atual], 'E'
   jmp salve_digito
 
-equals_F:
+equals_F:                       ; nibble = 15
   mov byte [rel byte_atual], 'F'
   jmp salve_digito
