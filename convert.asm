@@ -196,8 +196,8 @@ four_bytes:
 
   mov eax, [rdi]                ; AL = 11110aaa, AH = 10bbbbbb, byte 3 = 10cccccc, byte 4 = 10dddddd
   mov bl, 00000111b
-  and al, bl ; AL = 00000aaa remove o prefixo 11110
-  shl al, 2  ; AL = 000aaa00
+  and al, bl                    ; AL = 00000aaa remove o prefixo 11110
+  shl al, 2                     ; AL = 000aaa00
 
   mov dl, 001111111b            ; aplicar a máscara de dl em AH = 10bbbbbb o resultado é 00bbbbbb
   and ah, dl                    ; AH = 00bbbbbb
@@ -221,7 +221,7 @@ four_bytes:
 
   mov dl, 00111111b
   and bh, dl                    ; BH = 00dddddd remove o prefixo 10 de bh
-  or bh, bl                     ; BH = ccdddddd 
+  or bh, bl                     ; junta bh e bl BH = ccdddddd 
 
   mov byte [rel unicode_buffer + 2], bh ; move o terceiro byte do unicode para unicode_buffer
 
