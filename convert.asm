@@ -130,7 +130,7 @@ one_byte:
   mov al, [rdi]                 ; AL = único byte UTF-8
   mov bh, 01111111b             ; mova a máscara para bh
   and al, bh                    ; garante que o bit mais significativo seja igual a 0
-  mov byte [rel unicode_buffer], al 
+  mov byte [rel unicode_buffer], al ; salva o unicode de 1 dígito em unicode_buffer
 
   pop rbx                       ; restaura RBX
   ret
