@@ -9,7 +9,6 @@
 ; NA SEGUINTE ORDEM 0xAC82E2 ONDE E2 É SEU PRIMEIRO BYTE
 ; SE FOR SALVO NA ORDEM ERRADA A FUNÇÃO NÃO FUNCIONARÁ CORRETAMENTE !!!!
 
-
 ; Uso das funções unir_code_points e gera_string_hexadecimal:
 ; endereço = onde o UTF-8 do caracter está salvo na memória
 ; lea rdi, [rel endereço]
@@ -19,7 +18,8 @@
 ; MINHA FUNÇÃO AINDA FUNCIONA PARA QUALQUER ENDEREÇO DE VALOR PASSADO, MAS OS CODE POINTS 
 ; ESTARÃO SALVOS EM unicode_buffer APÓS A EXECUÇÃO DE unir_code_points
 ; call gera_string_hexadecimal
- 
+; A string final que deverá ser salva no arquivo estará em buffer_hex
+
 section .data
     msg_entrada db "Digite o nome do arquivo de entrada: ", 0
     len_msg_entrada equ $ - msg_entrada
@@ -116,6 +116,18 @@ fim_programa:
     mov rax, 60     ; syscall exit
     xor rdi, rdi    ; código de saída 0
     syscall         ; encerra o programa
+
+
+; Entrada: use push descr_entrada
+; Saida: rax = numero de bytes lidos e [byte_arq] = byte lido
+
+le_byte_arquivo:
+  pop rdi
+  mov rsi, byte_arq
+  mov rax, 0
+  mov rdx, 1
+  syscall
+  ret
 
 erro:
     mov rax, 60     ; syscall exit
