@@ -3,10 +3,7 @@
 
 section .data
     msg_entrada db "Digite o nome do arquivo de entrada: ", 0
-    len_msg_entrada equ $ - msg_entrada
     msg_saida   db "Digite o nome do arquivo de saída: ", 0
-    len_msg_saida equ $ - msg_saida
-
 section .bss
     nome_entrada resb 256
     nome_saida   resb 256
