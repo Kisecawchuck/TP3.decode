@@ -9,8 +9,8 @@
 ## Tarefas a definir
 
 - ## Ezequiel
-- [ ] le_string
-- [ ] escreve_string
+- [x] le_string
+- [x] escreve_string
 - ## Igor
 - [x] abre_arquivo
 - [x] fecha_arquivo
