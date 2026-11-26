@@ -34,6 +34,7 @@ section .bss
     descr_entrada resq 1
     descr_saida   resq 1
     code_point    resq 1
+    char_utf resb 4 
 
     ;Buffers usados nas funções de unir_code_points e gera_string_hexadecimal
     byte_atual  resb 1            ; guarda o dígito hex ASCII atual 
@@ -88,8 +89,93 @@ _start:
     mov [descr_saida], al
     ; TODO: loop de leitura byte a byte
     ; TODO: determinar se a sequência UTF-8 possui 1, 2, 3 ou 4 bytes
+    ; sim, por enquanto faz duas verificações no primeiro byte 
+
+  ; Lê um caracter,ainda em utf-8 byte a byte, considerando quantos bytes ele possui
+  ; e salva em char_utf.
+
+  ler_char_byte_a_byte:
+
+    mov r8, rax
+    push r8
+
+    call le_byte_arquivo
+    
+    cmp rax, 0
+    jle erro
+
+    mov al, [byte_arq]
+
+    ; 1110xxxx -> 3 bytes
+    mov bh, 0xF0                  ; máscara 11110000b
+    and bh, al                    ; isola os 4 bits mais significativos do primeiro byte
+    cmp bh, 0xE0                  ; são 1110 ?
+    jz three_bytes_char
+
+    ; 11110xxx -> 4 bytes
+    mov bh, 0xF8                  ; máscara 11111000b
+    and bh, al                    ; isola os 5 bits mais significativos do primeiro byte
+    cmp bh, 0xF0                  ; são 11110 ?
+    jz four_bytes_char
+
+    ; 110xxxxx -> 2 bytes
+    mov bh, 0xE0                  ; máscara 11100000b
+    and bh, al                    ; isola os 3 bits mais significativos do primeiro byte
+    cmp bh, 0xC0                  ; são 110 ?
+    jz two_bytes_char
+    
+    ; 0xxxxxxx -> 1 byte
+    mov bh, 0xC0                  ; move a mascara 11000000b para bh
+    and bh, al                    ; isola os 2 bits mais significativos do primeiro byte
+    cmp bh, 0x80                  ; são 0 ?
+    jz one_byte_char
+
+    one_byte_char:
+        mov byte [tam_char], 1
+        mov r12, 1 
+        jmp salve_char
+
+    two_bytes_char:
+    mov byte [tam_char], 2
+        mov r12, 2
+        jmp salve_char
+    
+    three_bytes_char:
+        mov byte [tam_char], 3
+        mov r12, 3
+        jmp salve_char
+
+    four_bytes_char:
+        mov byte [tam_char], 4
+        mov r12, 4
+        jmp salve_char
+
+    salve_char:
+        mov rcx, 4
+        
+        loop_inicio:
+            mov ah, [byte_arq]
+            lea rdi, [char_utf + (rcx - 1)]
+            mov [rdi], ah 
+            dec rcx
+            dec r12
+
+            cmp r12, 0 ; marca quantos já foram colocados
+            jz loop_fim
+
+            push r8
+            call le_byte_arquivo
+
+            jmp loop_inicio
+            
+    loop_fim:
+
     ; TODO: combinar bits para reconstruir o code point
+    ; call unir_code_points
+
     ; TODO: chamar gera_string_hexadecimal e grava_string_arquivo
+    ; call gera_string_hexadecimal
+    
     ; fechar arquivo de entrada
     mov rdi, descr_entrada
     call fecha_arquivo
@@ -135,11 +221,11 @@ erro:
     syscall         ; encerra o programa
 
 ; unir_code_points
-;  Entrada: RDI = endereço do caractere UTF-8 (4 bytes lidos em EAX)
+;  Entrada: ultimo push na pilha = endereço do caractere UTF-8 (4 bytes lidos em EAX)
 ;  Saída  : unicode_buffer (codepoint já devidamente unido) e  tam_char = seletor de tamanho (1, 2 ou 4)
 
 unir_code_points:
-
+  mov rdi, [rsp + 8]
   push rbx                      ; RBX salva RBX
   mov eax, [rdi]                ; EAX = os 4 bytes do caractere; AL = primeiro byte UTF-8
 
@@ -179,7 +265,7 @@ one_byte:
   mov byte [rel unicode_buffer], al ; salva o unicode de 1 dígito em unicode_buffer
 
   pop rbx                       ; restaura RBX
-  ret
+  ret 8
 
 ; Caractere de 2 bytes: 1100xxxx 10xxxxxx
 two_bytes:
@@ -207,7 +293,7 @@ two_bytes:
                                 ; AH =  aabbbbbb = byte BAIXO
   mov byte [rel unicode_buffer + 1], ah   ; move o segundo byte do unicode para unicode_buffer
   pop rbx                       ; restaura RBX
-  ret
+  ret 8
 
 
 ; Caractere de 3 bytes: 1110aaaa 10bbbbbb 10cccccc -> aaaabbbb bbcccccc
@@ -233,7 +319,7 @@ three_bytes:
   mov byte [rel unicode_buffer + 1], bl ; move o segundo byte do unicode para unicode_buffer
 
   pop rbx                       ; restaura RBX
-  ret
+  ret 8
 
 ; Caractere de 4 bytes: 11110aaa 10bbbbbb 10cccccc 10dddddd ->  000aaabb bbbbcccc ccdddddd
 four_bytes:
@@ -272,14 +358,14 @@ four_bytes:
   mov byte [rel unicode_buffer + 2], bh ; move o terceiro byte do unicode para unicode_buffer
 
   pop rbx                       ; restaura RBX
-  ret
+  ret 8
 
 
-;Entrada: RDI = endereço do unicode (usar unicode_buffer para a tarefa); usa tam_char
+;Entrada: ultimo push na pilha = endereço do unicode (usar unicode_buffer para a tarefa); usa tam_char
 ;Saída  : buffer_hex = "0x" + dígitos hex sem zeros à esquerda + LF + NUL
 
 gera_string_hexadecimal:
-
+  mov rdi, [rsp + 8]
   push rbx                      ; Salvar o valor de rbx na pilha, pois ele é sobrescrito na execução da função
   mov r9, -1                    ; índice do byte atual em unicode_buffer
   mov r10, 0                    ; dígito atual para salvar no buffer final
@@ -414,7 +500,7 @@ fim_string:
   mov byte [rdi], 10            ; LF depois do último dígito
   mov byte [rdi + 1], 0         ; NUL
   pop rbx                       ; restaura RBX
-  ret
+  ret 8
 
 
 ; Rótulos auxiliares: guardam a letra hexadecimal em byte_atual
