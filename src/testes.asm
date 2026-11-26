@@ -16,6 +16,7 @@ _start:
     push tam_max
     push buffer
     call le_string
+    add rsp, 16                 ; limpeza de parametros
 
     mov rdi, rax ; espero ter o tamanho da minha msg com echo $?
     mov rax, 60
@@ -30,10 +31,10 @@ le_string:
     syscall
 
     cmp byte [rsi + rax - 1], 0Ah   ; se ultimo byte terminar com Enter, rax precisa ser descrementado
-    je dec_rax
-    ret
-dec_rax:
+    jne grava_nul
     dec rax
+grava_nul:
+    mov byte [rsi + rax], 0
     ret
 
 
