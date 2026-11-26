@@ -122,12 +122,12 @@ fim_programa:
 ; Saida: rax = numero de bytes lidos e [byte_arq] = byte lido
 
 le_byte_arquivo:
-  pop rdi
+  mov rdi, [rsp + 8]
   mov rsi, byte_arq
   mov rax, 0
   mov rdx, 1
   syscall
-  ret
+  ret 8             ; retorna e limpa os 8 bytes da pilha
 
 erro:
     mov rax, 60     ; syscall exit
@@ -162,9 +162,9 @@ unir_code_points:
   jz two_bytes
   
   ; 0xxxxxxx -> 1 byte
-  mov bh, 0xC0                  ; move a mascara 11000000b para bh
-  and bh, al                    ; isola os 2 bits mais significativos do primeiro byte
-  cmp bh, 0x80                  ; são 10 ?
+  mov bh, 0x80                  ; move a mascara 11000000b para bh
+  and bh, al                    ; isola os primeiro bit mais significativos do primeiro byte
+  cmp bh, 0x00                  ; é 0?
   jz one_byte                   
 
 
