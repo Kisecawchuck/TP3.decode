@@ -1,9 +1,9 @@
-
 ; Tarefa 3, decodificação de textos. Grupo 17
 
 section .data
     msg_entrada db "Digite o nome do arquivo de entrada: ", 0
     msg_saida   db "Digite o nome do arquivo de saída: ", 0
+
 section .bss
     nome_entrada resb 256
     nome_saida   resb 256
@@ -21,42 +21,53 @@ _start:
     push msg_entrada                ; parâmetro buffer
     call escreve_string             ; pede o nome do arquivo de entrada
     add rsp, 8                      ; limpamos a pilha
+
     ; ler nome do arquivo de entrada
     push 256                        ; parâmetro tam_max
     push nome_entrada               ; parâmetro buffer
     call le_string                  ; lê o nome do arquivo de entrada
     add rsp, 16                     ; limpamos a pilha
+
     ; solicitar nome do arquivo de saída
     push msg_saida                  ; parâmetro buffer
     call escreve_string             ; pede o nome do arquivo de saída
     add rsp, 8                      ; limpamos a pilha
+
     ; ler nome do arquivo de saída
     push 256                        ; parâmetro tam_max
     push nome_saida                 ; parâmetro buffer
     call le_string                  ; lê o nome do arquivo de saída
     add rsp, 16                     ; limpamos a pilha
+
     ; abre arquivo de entrada
     push 0                          ; modo_abertura: O_RDONLY
     push nome_entrada               ; nome_arquivo
     call abre_arquivo		        ; abre arquivo de entrada com permissão 438
     add rsp, 16
     mov [descr_entrada], rax        ; guarda descritor do arquivo de entrada
+
     ; abre arquivo de saída
     push 577                        ; modo_abertura: O_WRONLY | O_CREAT | O_TRUNC
     push nome_saida                 ; nome_arquivo
     call abre_arquivo		        ; abre arquivo de saída com permissão 438
     add rsp, 16
     mov [descr_saida], rax          ; guarda descritor do arquivo de saída
+
     ; TODO: loop de leitura byte a byte
     ; TODO: determinar se a sequência UTF-8 possui 1, 2, 3 ou 4 bytes
     ; TODO: combinar bits para reconstruir o code point
     ; TODO: chamar gera_string_hexadecimal e grava_string_arquivo
+
     ; fechar arquivo de entrada
-    mov rdi, descr_entrada	        ; descritor do arquivo de entrada
+    push qword [descr_entrada]	    ; descritor do arquivo de entrada
     call fecha_arquivo		        ; fecha arquivo de entrada
+    add rsp, 8
+
     ; fechar arquivo de saída
-    mov rdi, descr_saida	        ; descritor do arquivo de saída
+    push qword [descr_saida]        ; descritor do arquivo de saída
     call fecha_arquivo		        ; fecha arquivo de saída
+    add rsp, 8
+
     ; encerra o programa
     jmp fim_programa		        ; encerra o programa com erro 0
 
@@ -122,6 +133,7 @@ abre_arquivo:
     ret
 
 fecha_arquivo:
+    mov rdi, [rsp+8] 
     mov rax, 3                      ; syscall close
     syscall			                ; fecha arquivo
     ret
