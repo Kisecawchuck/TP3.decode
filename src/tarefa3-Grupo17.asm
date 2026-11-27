@@ -36,14 +36,16 @@ _start:
     call le_string                  ; lê o nome do arquivo de saída
     add rsp, 16                     ; limpamos a pilha
     ; abre arquivo de entrada
-    mov rdi, nome_entrada           ; nome_arquivo
-    mov rsi, 0                      ; modo_abertura: O_RDONLY
+    push 0                          ; modo_abertura: O_RDONLY
+    push nome_entrada               ; nome_arquivo
     call abre_arquivo		        ; abre arquivo de entrada com permissão 438
+    add rsp, 16
     mov [descr_entrada], rax        ; guarda descritor do arquivo de entrada
     ; abre arquivo de saída
-    mov rdi, nome_saida             ; nome_arquivo
-    mov rsi, 577                    ; modo_abertura: O_WRONLY | O_CREAT | O_TRUNC
+    push 577                        ; modo_abertura: O_WRONLY | O_CREAT | O_TRUNC
+    push nome_saida                 ; nome_arquivo
     call abre_arquivo		        ; abre arquivo de saída com permissão 438
+    add rsp, 16
     mov [descr_saida], rax          ; guarda descritor do arquivo de saída
     ; TODO: loop de leitura byte a byte
     ; TODO: determinar se a sequência UTF-8 possui 1, 2, 3 ou 4 bytes
@@ -109,6 +111,8 @@ escreve_string:
     ret
 
 abre_arquivo:
+    mov rdi, [rsp+8]
+    mov rsi, [rsp+16]
     mov rax, 2                      ; syscall open
     mov rdx, 438                    ; permissões
     syscall			                ; abre arquivo
