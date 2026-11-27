@@ -46,12 +46,21 @@ _start:
     add rsp, 16
     mov [descr_entrada], rax        ; guarda descritor do arquivo de entrada
 
+    ; le um byte de um arquivo
+    push byte_arq
+    push qword [descr_entrada]
+    call le_byte_arquivo
+    add rsp, 16
+
     ; abre arquivo de saída
     push 577                        ; modo_abertura: O_WRONLY | O_CREAT | O_TRUNC
     push nome_saida                 ; nome_arquivo
     call abre_arquivo		        ; abre arquivo de saída com permissão 438
     add rsp, 16
     mov [descr_saida], rax          ; guarda descritor do arquivo de saída
+
+
+
 
     ; TODO: loop de leitura byte a byte
     ; TODO: determinar se a sequência UTF-8 possui 1, 2, 3 ou 4 bytes
@@ -130,6 +139,16 @@ abre_arquivo:
 
     cmp rax, 0                      ; verifica se ocorreu erro
     jl erro                         ; se RAX < 0, encerra com erro
+    ret
+
+; depois da syscall, rax = 1 se leu algo, 0 se chegou ao fim do arquivo
+; O que foi lido fica no endereço de byte_arq
+le_byte_arquivo:
+    mov rax, 0                      ; Syscall de leitura
+    mov rdi, [rsp+8]                ; Descritor do arquivo
+    mov rsi, [rsp+16]               ; ponterio a onde vai ser salvo a leitura
+    mov rdx, 1                      ; Sempre lemos apenas um byte
+    syscall
     ret
 
 fecha_arquivo:
