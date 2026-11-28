@@ -13,8 +13,6 @@ section .bss
     descr_saida   resq 1
     code_point    resq 1
 
-    descr_teste resq 1
-
 section .text
     global _start
 
