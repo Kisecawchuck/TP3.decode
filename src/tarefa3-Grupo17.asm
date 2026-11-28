@@ -64,6 +64,7 @@ _start:
         push byte_arq           ; byte_arq
         push descr_entrada      ; descritor_arquivo
         call le_byte_arquivo    ; lê o no arquivo e salva em byte_arq
+        add rsp, 16
 
         test rax, rax           ; verifica a quantidade de bytes lidos
         js erro                 ; RAX < 0, erro na leitura
@@ -101,6 +102,7 @@ _start:
         push byte_arq           ; byte_arq
         push descr_entrada      ; descritor_arquivo
         call le_byte_arquivo    ; lê arquivo de entrada e salva em byte_arq
+        add rsp, 16
 
         mov ah, [byte_arq]
         mov byte [ code_point + r12 ], al
@@ -110,9 +112,23 @@ _start:
 
     .fim_char:
         ; TODO: combinar bits para reconstruir o code point
-        push code_point
+        lea rax, [rel code_point]
+        push rax
         call unir_code_points
+        add rsp, 8
         ; TODO: chamar gera_string_hexadecimal e grava_string_arquivo
+        lea rax, [rel code_point]
+        push rax
+        call gera_string_hexadecimal
+        add rsp, 8
+
+        lea rax, [rel code_point]
+        push rax
+        lea rax, [rel descr_saida]
+        push rax
+        call grava_string_arquivo
+        add rsp, 16
+
         mov qword [code_point], 0   ; limpa code_point
         jmp ler_byte_a_byte
             
@@ -197,17 +213,27 @@ fecha_arquivo:
     syscall			                ; fecha arquivo
     ret
 
+; le_byte_arquivo(int descritor_arquivo, char* byte_arq): lê um byte do
+; arquivo, guarda em byte_arq, devolve a quantidade de bytes lidos
+le_byte_arquivo:
+    mov rax, 0            ; syscall read
+    mov rdi, [rsp + 8]    ; descritor do arquivo
+    mov rsi, [rsp + 16]   ; buffer de destino
+    mov rdx, 1            ; número de bytes a serem lidos 
+    syscall               ; lê do arquivo, salve em byte_arq
+    ret
 ; grava_string_arquivo(int descritor_arquivo, char* buffer): grava string
 ; buffer no arquivo descritor_arquivo
+
 grava_string_arquivo:
     mov rdi, [rsp + 8]              ; descritor_arquivo
     mov rsi, [rsp + 16]             ; buffer da mensagem
-    xor rcx, rcx                    ; i = 0
+    xor rcx, rcx                    ; n = 0
 
 .contar_tamanho:
     cmp byte [rsi + rcx], 0         ; compara o caractere atual com NULL
     je .fim_contagem                ; encontramos NULL, termina o loop
-    inc  rcx                        ; próximo caractere
+    inc  rcx                        ; n += 1
     jmp .contar_tamanho             ; loop continua
 
 .fim_contagem:
@@ -216,15 +242,6 @@ grava_string_arquivo:
     syscall                         ; escrevemos a mensagem no arquivo
     ret
 
-; le_byte_arquivo(int descritor_arquivo, char* byte_arq): lê um byte do
-; arquivo, guarda em byte_arq, devolve a quantidade de bytes lidos
-le_byte_arquivo:
-  mov rax, 0            ; syscall read
-  mov rdi, [rsp + 8]    ; descritor do arquivo
-  mov rsi, [rsp + 16]   ; buffer de destino
-  mov rdx, 1            ; número de bytes a serem lidos 
-  syscall               ; lê do arquivo, salve em byte_arq
-  ret
 
 ; unir_code_points(char* buffer): buffer é um caractere UTF-8, retorna
 ; o code point devidamente unido
