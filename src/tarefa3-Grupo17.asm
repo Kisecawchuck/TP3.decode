@@ -60,52 +60,61 @@ _start:
 
     ; TODO: loop de leitura byte a byte
     ler_byte_a_byte:
-        mov r12, 0
-        push byte_arq           ; byte_arq
-        push descr_entrada      ; descritor_arquivo
-        call le_byte_arquivo    ; lê o no arquivo e salva em byte_arq
+        push byte_arq                   ; byte_arq
+        push qword [rel descr_entrada]  ; descritor_arquivo
+        call le_byte_arquivo            ; lê do arquivo e salva em byte_arq
         add rsp, 16
 
-        test rax, rax           ; verifica a quantidade de bytes lidos
-        js erro                 ; RAX < 0, erro na leitura
-        jz fim_da_leitura       ; RAX = 0, EOF
+        test rax, rax                   ; verifica a quantidade de bytes lidos
+        js erro                         ; RAX < 0, erro na leitura
+        jz fim_da_leitura               ; RAX = 0, EOF
 
         ; TODO: determinar se a sequência UTF-8 possui 1, 2, 3 ou 4 bytes
-        movzx rax, byte [byte_arq]
-        test al, 0xC0           ; ler apenas um byte
-        jz .ascii               ; possui apenas 1 byte
-        and al, 0xE0            ; ler dois bytes
-        cmp al, 0xC0 
-        je .dois_bytes
-        and al, 0xF0            ; ler três bytes
-        cmp al, 0xE0 
-        je .tres_bytes
-        and al, 0xF8            ; quatro bytes
-        cmp al, 0xF0 
-        je .quatro_bytes
+        mov al, [rel byte_arq]          ; move o byte para RAX 
+        mov [rel code_point], al        ; salve o primeiro byte
 
-    .ascii:
-        jmp .fim_char   ; lê e salva bytes restantes
+        test al, 0x80                   ; 0xxxxxxx
+        jz .fim_char                    ; finaliza a leitura do caractere
 
-    .dois_bytes:
-        mov rcx, 1      ; bytes restantes: 1
-        jmp .salva_char  ; lê e salve bytes restantes
+        mov dl, al
+        and dl, 0xE0                    ; 110xxxxx
+        mov rcx, 1                      ; falta 1 byte
+        cmp dl, 0xC0
+        je .salva_char                  ; continua a leitura do caractere
 
-    .tres_bytes:
-        mov rcx, 2      ; bytes restantes: 2
-        jmp .salva_char  ; lê e salve bytes restantes
+        mov dl, al
+        and dl, 0xF0                    ; 1110xxxx
+        mov rcx, 2                      ; faltam 2 bytes
+        cmp dl, 0xE0 
+        je .salva_char                  ; continua a leitura do caractere
 
-    .quatro_bytes:
-        mov rcx, 3      ; bytes restantes: 3
+        mov dl, al
+        and dl, 0xF8                    ; 11110xxx
+        mov rcx, 3                      ; faltam 3 bytes
+        cmp dl, 0xF0
+        je .salva_char                  ; continua a leitura do caractere
+
+        jmp erro                        ; byte inicial inválido (não deveria chegar aqui)
 
     .salva_char:
-        push byte_arq           ; byte_arq
-        push descr_entrada      ; descritor_arquivo
-        call le_byte_arquivo    ; lê arquivo de entrada e salva em byte_arq
-        add rsp, 16
+        push rcx                        ; preserva número de bytes restantes
+        push byte_arq                   ; byte_arq
+        push qword [rel descr_entrada]  ; descritor_arquivo
+        call le_byte_arquivo            ; lê arquivo de entrada e salva em byte_arq
+        add rsp, 16                     ; limpamos a pilha
+        pop rcx                         ; restaura número de bytes restantes
 
-        mov ah, [byte_arq]
-        mov byte [ code_point + r12 ], al
+        test rax, rax                   ; se RAX <= 0, houve erro ou EOF na leitura
+        jle erro                        ; erro ou EOF na leitura
+
+        mov al, [rel byte_arq]          ; move byte lido para AL
+        mov dl, al                      ; variável temporária
+        and dl, 0XC0                    ;
+        cmp dl, 0x80                    ; continuação 10xxxxxx
+        jne erro                        ; continuação inválida (não deveria acontecer)
+
+        lea rdx, [rel code_point]
+        mov [rdx + r12], al
         inc r12
 
         loop .salva_char
@@ -116,30 +125,33 @@ _start:
         push rax
         call unir_code_points
         add rsp, 8
+
         ; TODO: chamar gera_string_hexadecimal e grava_string_arquivo
-        lea rax, [rel code_point]
+        lea rax, [rel buffer_hex]
+        push rax
+        lea rax, [rel unicode_buffer]
         push rax
         call gera_string_hexadecimal
-        add rsp, 8
+        add rsp, 16
 
-        lea rax, [rel code_point]
+        ; grava no arquivo de saída
+        lea rax, [rel buffer_hex]
         push rax
-        lea rax, [rel descr_saida]
-        push rax
+        push qword [rel descr_saida]
         call grava_string_arquivo
         add rsp, 16
 
-        mov qword [code_point], 0   ; limpa code_point
+        mov qword [rel code_point], 0   ; limpa code_point
         jmp ler_byte_a_byte
             
     fim_da_leitura:
     ; fechar arquivo de entrada
-    push qword [descr_entrada]	    ; descritor do arquivo de entrada
+    push qword [rel descr_entrada]	    ; descritor do arquivo de entrada
     call fecha_arquivo		        ; fecha arquivo de entrada
     add rsp, 8                      ; limpamos a pilha
 
     ; fechar arquivo de saída
-    push qword [descr_saida]        ; descritor do arquivo de saída
+    push qword [rel descr_saida]        ; descritor do arquivo de saída
     call fecha_arquivo		        ; fecha arquivo de saída
     add rsp, 8                      ; limpamos a pilha
 
@@ -248,19 +260,21 @@ grava_string_arquivo:
 unir_code_points:
   mov rdi, [rsp + 8]
   push rbx                      ; salva RBX
+  mov word [rel unicode_buffer], 0
+  mov byte [rel unicode_buffer + 2], 0
   mov eax, [rdi]                ; EAX = os 4 bytes do caractere; AL = primeiro byte UTF-8
-
-  ; 1110xxxx -> 3 bytes
-  mov bh, 0xF0                  ; máscara 11110000b
-  and bh, al                    ; isola os 4 bits mais significativos do primeiro byte
-  cmp bh, 0xE0                  ; são 1110 ?
-  jz three_bytes
 
   ; 11110xxx -> 4 bytes
   mov bh, 0xF8                  ; máscara 11111000b
   and bh, al                    ; isola os 5 bits mais significativos do primeiro byte
   cmp bh, 0xF0                  ; são 11110 ?
   jz four_bytes
+
+  ; 1110xxxx -> 3 bytes
+  mov bh, 0xF0                  ; máscara 11110000b
+  and bh, al                    ; isola os 4 bits mais significativos do primeiro byte
+  cmp bh, 0xE0                  ; são 1110 ?
+  jz three_bytes
 
   ; 110xxxxx -> 2 bytes
   mov bh, 0xE0                  ; máscara 11100000b
@@ -274,7 +288,6 @@ unir_code_points:
   cmp bh, 0x00                  ; é 0?
   jz one_byte                   
 
-
 ; Caractere de 1 byte: 0xxxxxxx
 one_byte:
   mov al, [rdi]                 ; AL = único byte UTF-8
@@ -283,7 +296,7 @@ one_byte:
   mov byte [rel unicode_buffer + 2], al ; salva o unicode de 1 dígito em unicode_buffer
 
   pop rbx                       ; restaura RBX
-  ret 8
+  ret
 
 ; Caractere de 2 bytes: 1100xxxx 10xxxxxx
 two_bytes:
@@ -306,7 +319,7 @@ two_bytes:
                                 ; AH =  aabbbbbb = byte BAIXO
   mov byte [rel unicode_buffer + 2], ah   ; move o segundo byte do unicode para unicode_buffer
   pop rbx                       ; restaura RBX
-  ret 8
+  ret
 
 
 ; Caractere de 3 bytes: 1110aaaa 10bbbbbb 10cccccc -> aaaabbbb bbcccccc
@@ -330,7 +343,7 @@ three_bytes:
   mov byte [rel unicode_buffer + 2], bl ; move o segundo byte do unicode para unicode_buffer
 
   pop rbx                       ; restaura RBX
-  ret 8
+  ret
 
 ; Caractere de 4 bytes: 11110aaa 10bbbbbb 10cccccc 10dddddd ->  000aaabb bbbbcccc ccdddddd
 four_bytes:
@@ -366,15 +379,14 @@ four_bytes:
   mov byte [rel unicode_buffer + 2], bh ; move o terceiro byte do unicode para unicode_buffer
 
   pop rbx                       ; restaura RBX
-  ret 8
+  ret
 
 ; gera_string_hexadecimal(int valor, char* buffer): converte o valor para
 ; hexadecimal com prefixo 0x, acresenta LF, mas não o NULL
-
 gera_string_hexadecimal:
   mov rdi, [rsp + 8]
   mov rdx, [rsp + 16]
-  push rbx                      ; Salvar o valor de rbx na pilha, pois ele é sobrescrito na execução da função
+  push rbx                      ; salvar o valor de rbx na pilha, pois ele é sobrescrito na execução da função
   mov r9, -1                    ; índice do byte atual em unicode_buffer
   mov r10, 0                    ; dígito atual para salvar no buffer final
   lea rsi, [rel buffer_temp]    ; buffer temporário para salvar os dígitos em hexadecimal
@@ -484,7 +496,7 @@ fim_string:
   mov byte [rdi], 10            ; LF depois do último dígito
   mov byte [rdi + 1], 0         ; NUL
   pop rbx                       ; restaura RBX
-  ret 16
+  ret
 
 ; Rótulos auxiliares: guardam a letra hexadecimal em byte_atual
 ; e voltam para salve_digito
