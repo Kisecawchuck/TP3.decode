@@ -2,8 +2,8 @@
 out/
 
 # saída da compilação
-*.o
-tarefa3-Grupo17
+build/
+bin/
 
 # documentos intermediários do LaTeX
 *.aux
@@ -12,3 +12,6 @@ tarefa3-Grupo17
 *.log
 *.synctex.gz
 *.out
+
+# saída do LaTeX
+*.pdf
