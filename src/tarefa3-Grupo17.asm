@@ -163,19 +163,16 @@ le_string:
 escreve_string:
     mov rsi, [rsp + 8]              ; buffer da mensagem
     xor rcx, rcx                    ; n = 0
-    push rsi                        ; preserva o valor de RSI para contar tamanho
 
 .contar_tamanho:
-    cmp byte [rsi], 0               ; compara o caractere atual com NULL
+    cmp byte [rsi + rcx], 0         ; compara o caractere atual com NULL
     je .fim_contagem                ; encontramos NULL, termina o loop
-    inc rsi                         ; próximo caractere
     inc rcx                         ; n += 1 
     jmp .contar_tamanho             ; loop continua
 
 .fim_contagem:
     mov rax, 1                      ; syscall write
     mov rdi, 1                      ; stdout (saída padrão)
-    pop rsi                         ; restaura valor de RSI (buffer da mensagem)
     mov rdx, rcx                    ; tamanho da mensagem
     syscall                         ; escrevemos a mensagem na saída padrão
     ret
@@ -198,6 +195,25 @@ fecha_arquivo:
     mov rax, 3                      ; syscall close
     mov rdi, [rsp + 8]              ; descritor do arquivo
     syscall			                ; fecha arquivo
+    ret
+
+; grava_string_arquivo(int descritor_arquivo, char* buffer): grava string
+; buffer no arquivo descritor_arquivo
+grava_string_arquivo:
+    mov rdi, [rsp + 8]              ; descritor_arquivo
+    mov rsi, [rsp + 16]             ; buffer da mensagem
+    xor rcx, rcx                    ; i = 0
+
+.contar_tamanho:
+    cmp byte [rsi + rcx], 0         ; compara o caractere atual com NULL
+    je .fim_contagem                ; encontramos NULL, termina o loop
+    inc  rcx                        ; próximo caractere
+    jmp .contar_tamanho             ; loop continua
+
+.fim_contagem:
+    mov rax, 1                      ; syscall write
+    mov rdx, rcx                    ; tamanho
+    syscall                         ; escrevemos a mensagem no arquivo
     ret
 
 ; le_byte_arquivo(int descritor_arquivo, char* byte_arq): lê um byte do
@@ -479,6 +495,7 @@ equals_E:                       ; nibble = 14
 equals_F:                       ; nibble = 15
   mov byte [rel byte_atual], 'F'
   jmp salve_digito
+
 ; fim programa: encerra programa com código 0
 fim_programa:
     mov rax, 60                     ; syscall exit
@@ -490,4 +507,3 @@ erro:
     mov rax, 60                     ; syscall exit
     mov rdi, 1                      ; código de saída 1
     syscall                         ; encerra o programa
-

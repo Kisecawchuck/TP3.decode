@@ -19,7 +19,7 @@
 - [x] le_byte_arquivo
 - [ ] gera_string_hexadecimal
 - ## Miguel
-- [ ] grava_string_arquivo
+- [x] grava_string_arquivo
 - [ ] Escrever relatório
 
 ## Checklist
