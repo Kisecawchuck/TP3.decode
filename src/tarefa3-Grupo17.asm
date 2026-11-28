@@ -43,24 +43,15 @@ _start:
     push 0                          ; modo_abertura: O_RDONLY
     push nome_entrada               ; nome_arquivo
     call abre_arquivo		        ; abre arquivo de entrada com permissão 438
-    add rsp, 16
+    add rsp, 16                     ; limpamos a pilha
     mov [descr_entrada], rax        ; guarda descritor do arquivo de entrada
-
-    ; le um byte de um arquivo
-    push byte_arq
-    push qword [descr_entrada]
-    call le_byte_arquivo
-    add rsp, 16
 
     ; abre arquivo de saída
     push 577                        ; modo_abertura: O_WRONLY | O_CREAT | O_TRUNC
     push nome_saida                 ; nome_arquivo
     call abre_arquivo		        ; abre arquivo de saída com permissão 438
-    add rsp, 16
+    add rsp, 16                     ; limpamos pilha
     mov [descr_saida], rax          ; guarda descritor do arquivo de saída
-
-
-
 
     ; TODO: loop de leitura byte a byte
     ; TODO: determinar se a sequência UTF-8 possui 1, 2, 3 ou 4 bytes
@@ -70,12 +61,12 @@ _start:
     ; fechar arquivo de entrada
     push qword [descr_entrada]	    ; descritor do arquivo de entrada
     call fecha_arquivo		        ; fecha arquivo de entrada
-    add rsp, 8
+    add rsp, 8                      ; limpamos a pilha
 
     ; fechar arquivo de saída
     push qword [descr_saida]        ; descritor do arquivo de saída
     call fecha_arquivo		        ; fecha arquivo de saída
-    add rsp, 8
+    add rsp, 8                      ; limpamos a pilha
 
     ; encerra o programa
     jmp fim_programa		        ; encerra o programa com erro 0
@@ -130,38 +121,33 @@ escreve_string:
     syscall                         ; escrevemos a mensagem na saída padrão
     ret
 
+; abre_arquivo(char* nome_arquivo, int modo_abertura): abre um arquivo
+; com modo de permissões 438 e modo de abertura modo_abertura
 abre_arquivo:
-    mov rdi, [rsp+8]
-    mov rsi, [rsp+16]
     mov rax, 2                      ; syscall open
     mov rdx, 438                    ; permissões
+    mov rdi, [rsp + 8]              ; buffer do arquivo
+    mov rsi, [rsp + 16]             ; modo de abertura do arquivo
     syscall			                ; abre arquivo
 
     cmp rax, 0                      ; verifica se ocorreu erro
     jl erro                         ; se RAX < 0, encerra com erro
     ret
 
-; depois da syscall, rax = 1 se leu algo, 0 se chegou ao fim do arquivo
-; O que foi lido fica no endereço de byte_arq
-le_byte_arquivo:
-    mov rax, 0                      ; Syscall de leitura
-    mov rdi, [rsp+8]                ; Descritor do arquivo
-    mov rsi, [rsp+16]               ; ponterio a onde vai ser salvo a leitura
-    mov rdx, 1                      ; Sempre lemos apenas um byte
-    syscall
-    ret
-
+; fecha_arquivo(int descritor_arquivo): fecha arquivo em descritor_arquivo
 fecha_arquivo:
-    mov rdi, [rsp+8] 
     mov rax, 3                      ; syscall close
+    mov rdi, [rsp + 8]              ; descritor do arquivo
     syscall			                ; fecha arquivo
     ret
 
+; fim programa: encerra programa com código 0
 fim_programa:
     mov rax, 60                     ; syscall exit
     xor rdi, rdi                    ; código de saída 0
     syscall                         ; encerra o programa
 
+; erro: encerra programa com código 1
 erro:
     mov rax, 60                     ; syscall exit
     mov rdi, 1                      ; código de saída 1
