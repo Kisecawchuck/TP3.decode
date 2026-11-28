@@ -1,6 +1,10 @@
 # saída de execução do programa
 out/
 
+# saída da compilação
+build/
+bin/
+
 # documentos intermediários do LaTeX
 *.aux
 *.fls
@@ -8,3 +12,6 @@ out/
 *.log
 *.synctex.gz
 *.out
+
+# saída do LaTeX
+*.pdf
