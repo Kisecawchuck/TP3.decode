@@ -3,6 +3,7 @@
 section .data
     msg_entrada db "Digite o nome do arquivo de entrada: ", 0
     msg_saida   db "Digite o nome do arquivo de saída: ", 0
+    mensagem    db "Tostando 123", 10, 0
 
 section .bss
     nome_entrada resb 256
@@ -12,6 +13,8 @@ section .bss
     descr_entrada resq 1
     descr_saida   resq 1
     code_point    resq 1
+
+    descr_teste resq 1
 
 section .text
     global _start
@@ -104,19 +107,16 @@ le_string:
 escreve_string:
     mov rsi, [rsp + 8]              ; buffer da mensagem
     xor rcx, rcx                    ; n = 0
-    push rsi                        ; preserva o valor de RSI para contar tamanho
 
 .contar_tamanho:
-    cmp byte [rsi], 0               ; compara o caractere atual com NULL
+    cmp byte [rsi + rcx], 0         ; compara o caractere atual com NULL
     je .fim_contagem                ; encontramos NULL, termina o loop
-    inc rsi                         ; próximo caractere
     inc rcx                         ; n += 1 
     jmp .contar_tamanho             ; loop continua
 
 .fim_contagem:
     mov rax, 1                      ; syscall write
     mov rdi, 1                      ; stdout (saída padrão)
-    pop rsi                         ; restaura valor de RSI (buffer da mensagem)
     mov rdx, rcx                    ; tamanho da mensagem
     syscall                         ; escrevemos a mensagem na saída padrão
     ret
@@ -139,6 +139,25 @@ fecha_arquivo:
     mov rax, 3                      ; syscall close
     mov rdi, [rsp + 8]              ; descritor do arquivo
     syscall			                ; fecha arquivo
+    ret
+
+; grava_string_arquivo(int descritor_arquivo, char* buffer): grava string
+; buffer no arquivo descritor_arquivo
+grava_string_arquivo:
+    mov rdi, [rsp + 8]              ; descritor_arquivo
+    mov rsi, [rsp + 16]             ; buffer da mensagem
+    xor rcx, rcx                    ; i = 0
+
+.contar_tamanho:
+    cmp byte [rsi + rcx], 0         ; compara o caractere atual com NULL
+    je .fim_contagem                ; encontramos NULL, termina o loop
+    inc  rcx                        ; próximo caractere
+    jmp .contar_tamanho             ; loop continua
+
+.fim_contagem:
+    mov rax, 1                      ; syscall write
+    mov rdx, rcx                    ; tamanho
+    syscall                         ; escrevemos a mensagem no arquivo
     ret
 
 ; fim programa: encerra programa com código 0
