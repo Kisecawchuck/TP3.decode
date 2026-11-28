@@ -75,6 +75,7 @@ _start:
     mov rsi, 577                ; modo_abertura: O_WRONLY | O_CREAT | O_TRUNC
     call abre_arquivo
     mov [descr_saida], al
+
     ; TODO: loop de leitura byte a byte
     ler_byte_a_byte:
         mov r12, 0
@@ -100,18 +101,18 @@ _start:
         cmp al, 0xF0 
         je .quatro_bytes
 
-    .ascii
+    .ascii:
         jmp .fim_char   ; lê e salva bytes restantes
 
-    .dois_bytes
+    .dois_bytes:
         mov rcx, 1      ; bytes restantes: 1
         jmp salva_char  ; lê e salve bytes restantes
 
-    .tres_bytes
+    .tres_bytes:
         mov rcx, 2      ; bytes restantes: 2
         jmp salva_char  ; lê e salve bytes restantes
 
-    .quatro_bytes
+    .quatro_bytes:
         mov rcx, 3      ; bytes restantes: 3
 
     .salva_char:
@@ -120,10 +121,10 @@ _start:
         call le_byte_arquivo    ; lê arquivo de entrada e salva em byte_arq
 
         mov ah, [byte_arq]
-        mov byte [rel code_point + r12], al
+        mov byte [ code_point + r12], al
         inc r12
         loop .salva_char
-        
+
     .fim_char:
         ; TODO: combinar bits para reconstruir o code point
         push code_point
@@ -407,10 +408,10 @@ salve_digito:
   inc r10                       ; próxima posição livre no buffer de dígitos
   jmp init_conversao_4bits
 
-; Salva a string final em buffer_hex: "0x" + dígitos + LF + NUL
+; Salva a string final em buffer: "0x" + dígitos + LF + NUL
 salve_string_final:
-
-  lea rdi, [rel buffer_hex]     ; RDI = ponteiro para escrever em buffer_hex
+  ; Basta mudar a linha de baixo para que o buffer onde salvaremos a string final seja o buffer passado como parametro da função
+  lea rdi, [rel buffer_hex]     ; RDI = ponteiro para escrever em buffer
 
   mov byte [rdi], '0'           ; começa com o prefixo "0x"
   mov byte [rdi + 1], 'x'
@@ -431,8 +432,8 @@ copia_digitos:
   cmp rcx, r10                  ; copiou todos os dígitos?
   jge fim_string
   mov al, [rsi + rcx]           ; AL = dígito ASCII
-  mov [rdi], al                 ; grava o dígito em buffer_hex
-  add rdi, 1                    ; avnça para a próxima posição de buffer_hex
+  mov [rdi], al                 ; grava o dígito em buffer
+  add rdi, 1                    ; avnça para a próxima posição de buffer
   inc rcx
   jmp copia_digitos
 
