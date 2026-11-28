@@ -3,7 +3,6 @@
 section .data
     msg_entrada db "Digite o nome do arquivo de entrada: ", 0
     msg_saida   db "Digite o nome do arquivo de saída: ", 0
-    mensagem    db "Tostando 123", 10, 0
 
 section .bss
     nome_entrada resb 256
