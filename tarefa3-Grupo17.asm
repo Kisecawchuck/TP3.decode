@@ -77,6 +77,7 @@ _start:
     mov [descr_saida], al
     ; TODO: loop de leitura byte a byte
     ler_byte_a_byte:
+        mov r12, 0
         push byte_arq           ; byte_arq
         push descr_entrada      ; descritor_arquivo
         call le_byte_arquivo    ; lê o no arquivo e salva em byte_arq
@@ -119,9 +120,10 @@ _start:
         call le_byte_arquivo    ; lê arquivo de entrada e salva em byte_arq
 
         mov ah, [byte_arq]
-        mov byte [rel code_point + rcx], al
-
+        mov byte [rel code_point + r12], al
+        inc r12
         loop .salva_char
+        
     .fim_char:
         ; TODO: combinar bits para reconstruir o code point
         push code_point
@@ -270,7 +272,7 @@ four_bytes:
   and al, bl                    ; AL = 00000aaa remove o prefixo 11110
   shl al, 2                     ; AL = 000aaa00
 
-  mov dl, 001111111b            ; aplicar a máscara de dl em AH = 10bbbbbb o resultado é 00bbbbbb
+  mov dl, 00111111b            ; aplicar a máscara de dl em AH = 10bbbbbb o resultado é 00bbbbbb
   and ah, dl                    ; AH = 00bbbbbb
   mov bh, ah
   shr bh, 4                     ; BH = 000000bb move os 2 bits mais significativos de bbbbbb para os menos significativos
