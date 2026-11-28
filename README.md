@@ -7,6 +7,7 @@ Ferramente de decodificação para textos em UTF-8, implementada em Assembly. L�
 - `src/tarefa3-Grupo17.asm`: Implementação da tarefa
 - `in/`: Arquivos de entrada para execução do programa
 - `relatorio/`: Relatório sobre o desenvolvimento da tarefa
+- `esperado/`: Saídas esperadas do programa
 
 ## Compilando a ferramenta
 
