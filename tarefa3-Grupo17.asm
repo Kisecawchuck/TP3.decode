@@ -305,8 +305,10 @@ four_bytes:
 
 ; gera_string_hexadecimal(int valor, char* buffer): converte o valor para
 ; hexadecimal com prefixo 0x, acresenta LF, mas não o NULL
+
 gera_string_hexadecimal:
   mov rdi, [rsp + 8]
+  ; mov rdx, [rsp + 16]
   push rbx                      ; Salvar o valor de rbx na pilha, pois ele é sobrescrito na execução da função
   mov r9, -1                    ; índice do byte atual em unicode_buffer
   mov r10, 0                    ; dígito atual para salvar no buffer final
@@ -411,6 +413,7 @@ salve_digito:
 ; Salva a string final em buffer: "0x" + dígitos + LF + NUL
 salve_string_final:
   ; Basta mudar a linha de baixo para que o buffer onde salvaremos a string final seja o buffer passado como parametro da função
+  ; aqui trocar por mov rdi, rdx
   lea rdi, [rel buffer_hex]     ; RDI = ponteiro para escrever em buffer
 
   mov byte [rdi], '0'           ; começa com o prefixo "0x"
@@ -442,7 +445,7 @@ fim_string:
   mov byte [rdi + 1], 0         ; NUL
   pop rbx                       ; restaura RBX
   ret 8
-
+  ; Aqui teremos que limpar os dois argumentos da pilha, ret 16
 
 ; Rótulos auxiliares: guardam a letra hexadecimal em byte_atual
 ; e voltam para salve_digito
