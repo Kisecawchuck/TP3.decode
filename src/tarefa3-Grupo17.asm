@@ -13,6 +13,11 @@ section .bss
     descr_saida   resq 1
     code_point    resq 1
 
+    ;buffers a mais
+    byte_atual      resb 1
+    buffer_temp     resb 6
+    unicode_buffer  resb 3
+
 section .text
     global _start
 
@@ -77,18 +82,18 @@ _start:
         cmp al, 0xF0 
         je .quatro_bytes
 
-    .ascii
+    .ascii:
         jmp .fim_char   ; lê e salva bytes restantes
 
-    .dois_bytes
+    .dois_bytes:
         mov rcx, 1      ; bytes restantes: 1
-        jmp salva_char  ; lê e salve bytes restantes
+        jmp .salva_char  ; lê e salve bytes restantes
 
-    .tres_bytes
+    .tres_bytes:
         mov rcx, 2      ; bytes restantes: 2
-        jmp salva_char  ; lê e salve bytes restantes
+        jmp .salva_char  ; lê e salve bytes restantes
 
-    .quatro_bytes
+    .quatro_bytes:
         mov rcx, 3      ; bytes restantes: 3
 
     .salva_char:
@@ -97,7 +102,7 @@ _start:
         call le_byte_arquivo    ; lê arquivo de entrada e salva em byte_arq
 
         mov ah, [byte_arq]
-        mov byte [rel code_point + rcx], al
+        mov byte [ code_point + rcx], al
 
         loop .salva_char
     .fim_char:
@@ -239,7 +244,7 @@ one_byte:
   mov al, [rdi]                 ; AL = único byte UTF-8
   mov bh, 01111111b             ; mova a máscara para bh
   and al, bh                    ; garante que o bit mais significativo seja igual a 0
-  mov byte [rel unicode_buffer], al ; salva o unicode de 1 dígito em unicode_buffer
+  mov byte [rel unicode_buffer + 2], al ; salva o unicode de 1 dígito em unicode_buffer
 
   pop rbx                       ; restaura RBX
   ret 8
@@ -255,7 +260,7 @@ two_bytes:
   mov bh, al                    ; BH = cópia de AL
   shr bh, 2                     ; descarta os dois bits menos significativos de bh (eles vão para o byte baixo)
                                 ; BH = 00000aaa = byte ALTO
-  mov byte [rel unicode_buffer], bh   ; move o primeiro byte do unicode para unicode_buffer
+  mov byte [rel unicode_buffer + 1], bh   ; move o primeiro byte do unicode para unicode_buffer
   shl al, 6                     ; move os dois bits menos signifcativos de al para as posições mais significativas
                                 ; AL = aa000000 
   mov dl, 00111111b             ; DL = máscara 0x3F
@@ -263,7 +268,7 @@ two_bytes:
                                 ; AH = 00bbbbbb 
   or ah, al                     ; coloca os dois bits salvos em al no byte baixo
                                 ; AH =  aabbbbbb = byte BAIXO
-  mov byte [rel unicode_buffer + 1], ah   ; move o segundo byte do unicode para unicode_buffer
+  mov byte [rel unicode_buffer + 2], ah   ; move o segundo byte do unicode para unicode_buffer
   pop rbx                       ; restaura RBX
   ret 8
 
@@ -279,14 +284,14 @@ three_bytes:
   mov bl, ah ; copia AH para BL
   shr bl, 2                     ; BL = 0000bbbb descarta os 2 bits mais baixos de bbbbbb
   or al, bl                     ; AL = aaaabbbb
-  mov byte [rel unicode_buffer], al ; move o primeiro byte do unicode para unicode_buffer
+  mov byte [rel unicode_buffer + 1], al ; move o primeiro byte do unicode para unicode_buffer
 
   shl ah, 6                     ; AH = bb000000 os 2 bits mais baixos de bbbbbb sobem para os mais significativos
   mov ebx, [rdi]                ; guarda o valor do caractere UTF-8 em ebx
   shr ebx, 16                   ; shiftamos para salvar: BL = 10cccccc (terceiro byte UTF-8)
   and bl, dl                    ; zera os dois bits mais significativos de BL -> BL = 00cccccc
   or bl, ah                     ; BL = bbcccccc
-  mov byte [rel unicode_buffer + 1], bl ; move o segundo byte do unicode para unicode_buffer
+  mov byte [rel unicode_buffer + 2], bl ; move o segundo byte do unicode para unicode_buffer
 
   pop rbx                       ; restaura RBX
   ret 8
@@ -298,7 +303,7 @@ four_bytes:
   and al, bl                    ; AL = 00000aaa remove o prefixo 11110
   shl al, 2                     ; AL = 000aaa00
 
-  mov dl, 001111111b            ; aplicar a máscara de dl em AH = 10bbbbbb o resultado é 00bbbbbb
+  mov dl, 00111111b            ; aplicar a máscara de dl em AH = 10bbbbbb o resultado é 00bbbbbb
   and ah, dl                    ; AH = 00bbbbbb
   mov bh, ah
   shr bh, 4                     ; BH = 000000bb move os 2 bits mais significativos de bbbbbb para os menos significativos
@@ -327,45 +332,20 @@ four_bytes:
   pop rbx                       ; restaura RBX
   ret 8
 
-
 ; gera_string_hexadecimal(int valor, char* buffer): converte o valor para
 ; hexadecimal com prefixo 0x, acresenta LF, mas não o NULL
+
 gera_string_hexadecimal:
   mov rdi, [rsp + 8]
   push rbx                      ; Salvar o valor de rbx na pilha, pois ele é sobrescrito na execução da função
   mov r9, -1                    ; índice do byte atual em unicode_buffer
   mov r10, 0                    ; dígito atual para salvar no buffer final
-
-  ; Escolhe o buffer usado para salvar os dígitos dependendo do valor de tam_char.
-
-  ;cmp byte [rel tam_char], 1
-  jz one_word_char
-
-  ;cmp byte [rel tam_char], 2
-  jz two_word_char
-
-  ;cmp byte [rel tam_char], 4
-  jz three_word_char
-
-one_word_char:                  ; 1 byte no buffer -> 2 dígitos hex
-  mov byte [salvos], 1
-  lea rsi, [rel one_word_buffer]
-  jmp init_conversao_digito
-
-two_word_char:                  ; 2 bytes no buffer -> 4 dígitos hex
-  mov byte [rel salvos], 2
-  lea rsi, [rel two_word_buffer]
-  jmp init_conversao_digito
-
-three_word_char:                ; 3 bytes no buffer -> 6 dígitos hex
-  mov byte [rel salvos], 3
-  lea rsi, [rel three_word_buffer]
-  jmp init_conversao_digito
+  lea rsi, [rel buffer_temp]    ; buffer temporário para salvar os dígitos em hexadecimal
 
 ; percorrer os bytes de unicode_buffer
 init_conversao_digito:
   inc r9                        ; vai para o próximo byte de unicode_buffer
-  cmp r9b, [rel salvos]         ; já procesou todos os bytes?
+  cmp r9b, 3        ; já procesou todos os bytes?
   jz salve_string_final         ; sim: salva a string final com "0x"
 
   mov r8, 0                     ; recomeça pelo nibble ALTO do novo byte
@@ -425,6 +405,7 @@ replacement_done:
 
 ; Grava o dígito no buffer de dígitos
 ; Vou tentar usar registradores que ainda não usei diretamente
+
 salve_digito:
   mov bl, [rel byte_atual]      ; BL = dígito ASCII
   mov [rsi + r10], bl           ; grava 1 byte (o dígito) em rsi+r10
