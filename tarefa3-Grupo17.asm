@@ -34,18 +34,6 @@ section .bss
     descr_entrada resq 1
     descr_saida   resq 1
     code_point    resq 1
-    char_utf resb 4 
-
-    ;Buffers usados nas funções de unir_code_points e gera_string_hexadecimal
-    byte_atual  resb 1            ; guarda o dígito hex ASCII atual 
-
-    unicode_buffer resb 3         ; codepoint, byte mais significativo primeiro (até 3 bytes, pois o máximo é U+10FFFF)
-    tam_char resb 1               ; seletor do buffer de saída (1, 2 ou 4)
-    salvos resb 1                 ; quantidade de bytes válidos em unicode_buffer
-
-    one_word_buffer resb 2;       ; dígitos para 1 byte  -> 2 dígitos hex
-    two_word_buffer resb 4;       ; dígitos para 2 bytes -> 4 dígitos hex
-    three_word_buffer resb 6;     ; dígitos para 3 bytes -> 6 dígitos hex  
 
 section .text
     global _start
@@ -88,94 +76,61 @@ _start:
     call abre_arquivo
     mov [descr_saida], al
     ; TODO: loop de leitura byte a byte
-    ; TODO: determinar se a sequência UTF-8 possui 1, 2, 3 ou 4 bytes
-    ; sim, por enquanto faz duas verificações no primeiro byte 
+    ler_byte_a_byte:
+        push byte_arq           ; byte_arq
+        push descr_entrada      ; descritor_arquivo
+        call le_byte_arquivo    ; lê o no arquivo e salva em byte_arq
 
-  ; Lê um caracter,ainda em utf-8 byte a byte, considerando quantos bytes ele possui
-  ; e salva em char_utf.
+        test rax, rax           ; verifica a quantidade de bytes lidos
+        js erro                 ; RAX < 0, erro na leitura
+        jz fim_da_leitura       ; RAX = 0, EOF
 
-  ler_char_byte_a_byte:
+        ; TODO: determinar se a sequência UTF-8 possui 1, 2, 3 ou 4 bytes
+        movzx rax, byte [byte_arq]
+        test al, 0xC0           ; ler apenas um byte
+        jz .ascii               ; possui apenas 1 byte
+        and al, 0xE0            ; ler dois bytes
+        cmp al, 0xC0 
+        je .dois_bytes
+        and al, 0xF0            ; ler três bytes
+        cmp al, 0xE0 
+        je .tres_bytes
+        and al, 0xF8            ; quatro bytes
+        cmp al, 0xF0 
+        je .quatro_bytes
 
-    mov r8, rax
-    push r8
+    .ascii
+        jmp .fim_char   ; lê e salva bytes restantes
 
-    call le_byte_arquivo
-    
-    cmp rax, 0
-    jle erro
+    .dois_bytes
+        mov rcx, 1      ; bytes restantes: 1
+        jmp salva_char  ; lê e salve bytes restantes
 
-    mov al, [byte_arq]
+    .tres_bytes
+        mov rcx, 2      ; bytes restantes: 2
+        jmp salva_char  ; lê e salve bytes restantes
 
-    ; 1110xxxx -> 3 bytes
-    mov bh, 0xF0                  ; máscara 11110000b
-    and bh, al                    ; isola os 4 bits mais significativos do primeiro byte
-    cmp bh, 0xE0                  ; são 1110 ?
-    jz three_bytes_char
+    .quatro_bytes
+        mov rcx, 3      ; bytes restantes: 3
 
-    ; 11110xxx -> 4 bytes
-    mov bh, 0xF8                  ; máscara 11111000b
-    and bh, al                    ; isola os 5 bits mais significativos do primeiro byte
-    cmp bh, 0xF0                  ; são 11110 ?
-    jz four_bytes_char
+    .salva_char:
+        push byte_arq           ; byte_arq
+        push descr_entrada      ; descritor_arquivo
+        call le_byte_arquivo    ; lê arquivo de entrada e salva em byte_arq
 
-    ; 110xxxxx -> 2 bytes
-    mov bh, 0xE0                  ; máscara 11100000b
-    and bh, al                    ; isola os 3 bits mais significativos do primeiro byte
-    cmp bh, 0xC0                  ; são 110 ?
-    jz two_bytes_char
-    
-    ; 0xxxxxxx -> 1 byte
-    mov bh, 0xC0                  ; move a mascara 11000000b para bh
-    and bh, al                    ; isola os 2 bits mais significativos do primeiro byte
-    cmp bh, 0x80                  ; são 0 ?
-    jz one_byte_char
+        mov ah, [byte_arq]
+        mov byte [rel code_point + rcx], al
 
-    one_byte_char:
-        mov byte [tam_char], 1
-        mov r12, 1 
-        jmp salve_char
-
-    two_bytes_char:
-    mov byte [tam_char], 2
-        mov r12, 2
-        jmp salve_char
-    
-    three_bytes_char:
-        mov byte [tam_char], 3
-        mov r12, 3
-        jmp salve_char
-
-    four_bytes_char:
-        mov byte [tam_char], 4
-        mov r12, 4
-        jmp salve_char
-
-    salve_char:
-        mov rcx, 4
-        
-        loop_inicio:
-            mov ah, [byte_arq]
-            lea rdi, [char_utf + (rcx - 1)]
-            mov [rdi], ah 
-            dec rcx
-            dec r12
-
-            cmp r12, 0 ; marca quantos já foram colocados
-            jz loop_fim
-
-            push r8
-            call le_byte_arquivo
-
-            jmp loop_inicio
+        loop .salva_char
+    .fim_char:
+        ; TODO: combinar bits para reconstruir o code point
+        push code_point
+        call unir_code_points
+        ; TODO: chamar gera_string_hexadecimal e grava_string_arquivo
+        mov qword [code_point], 0   ; limpa code_point
+        jmp ler_byte_a_byte
             
-    loop_fim:
-
-    ; TODO: combinar bits para reconstruir o code point
-    ; call unir_code_points
-
-    ; TODO: chamar gera_string_hexadecimal e grava_string_arquivo
-    ; call gera_string_hexadecimal
-    
+    fim_da_leitura:
     ; fechar arquivo de entrada
     mov rdi, descr_entrada
     call fecha_arquivo
@@ -204,29 +159,26 @@ fim_programa:
     syscall         ; encerra o programa
 
 
-; Entrada: use push descr_entrada
-; Saida: rax = numero de bytes lidos e [byte_arq] = byte lido
-
+; le_byte_arquivo(int descritor_arquivo, char* byte_arq): lê um byte do
+; arquivo, guarda em byte_arq, devolve a quantidade de bytes lidos
 le_byte_arquivo:
-  mov rdi, [rsp + 8]
-  mov rsi, byte_arq
-  mov rax, 0
-  mov rdx, 1
+  mov rax, 0            ; syscall read
+  mov rdi, [rsp + 8]    ; descritor do arquivo
+  mov rsi, [rsp + 16]   ; buffer de destino
+  mov rdx, 1            ; número de bytes a serem lidos 
   syscall
-  ret 8             ; retorna e limpa os 8 bytes da pilha
+  ret 16             ; retorna e limpa os 8 bytes da pilha
 
 erro:
     mov rax, 60     ; syscall exit
     mov rdi, 1      ; código de saída 1
     syscall         ; encerra o programa
 
-; unir_code_points
-;  Entrada: ultimo push na pilha = endereço do caractere UTF-8 (4 bytes lidos em EAX)
-;  Saída  : unicode_buffer (codepoint já devidamente unido) e  tam_char = seletor de tamanho (1, 2 ou 4)
-
+; unir_code_points(char* buffer): buffer é um caractere UTF-8, retorna
+; o code point devidamente unido
 unir_code_points:
   mov rdi, [rsp + 8]
-  push rbx                      ; RBX salva RBX
+  push rbx                      ; salva RBX
   mov eax, [rdi]                ; EAX = os 4 bytes do caractere; AL = primeiro byte UTF-8
 
   ; 1110xxxx -> 3 bytes
@@ -256,9 +208,6 @@ unir_code_points:
 
 ; Caractere de 1 byte: 0xxxxxxx
 one_byte:
-
-  mov byte [tam_char], 1        ; seletor = 1 (unicode cabe em 1 byte)
-
   mov al, [rdi]                 ; AL = único byte UTF-8
   mov bh, 01111111b             ; mova a máscara para bh
   and al, bh                    ; garante que o bit mais significativo seja igual a 0
@@ -269,9 +218,6 @@ one_byte:
 
 ; Caractere de 2 bytes: 1100xxxx 10xxxxxx
 two_bytes:
-
-  mov byte [tam_char], 2        ; seletor = 2: o unicode ocupa 2 bytes em unicode_buffer 
-
   mov ax, [rdi]                 ; le os 2 primeiros bytes do caractere (little-endian):
                                 ; AL = primeiro byte, AH = segundo byte 
 
@@ -284,11 +230,9 @@ two_bytes:
   mov byte [rel unicode_buffer], bh   ; move o primeiro byte do unicode para unicode_buffer
   shl al, 6                     ; move os dois bits menos signifcativos de al para as posições mais significativas
                                 ; AL = aa000000 
-
   mov dl, 00111111b             ; DL = máscara 0x3F
   and ah, dl                    ; remove o prefixo 10 do segundo byte
                                 ; AH = 00bbbbbb 
-
   or ah, al                     ; coloca os dois bits salvos em al no byte baixo
                                 ; AH =  aabbbbbb = byte BAIXO
   mov byte [rel unicode_buffer + 1], ah   ; move o segundo byte do unicode para unicode_buffer
@@ -298,8 +242,6 @@ two_bytes:
 
 ; Caractere de 3 bytes: 1110aaaa 10bbbbbb 10cccccc -> aaaabbbb bbcccccc
 three_bytes:
-  mov byte [tam_char], 2        ; seletor = 2: o unicode ocupa 2 bytes em
-                                ; unicode_buffer (usa o memsmo caso de 2 bytes)
   mov eax, [rdi] ; AL = 1110aaaa, AH = 10bbbbbb, byte 3 = 10cccccc
   shl al, 4                     ; descarta o prefixo 1110 e sobe aaaa para o nibble (4 bits) alto: AL = aaaa0000
 
@@ -323,9 +265,6 @@ three_bytes:
 
 ; Caractere de 4 bytes: 11110aaa 10bbbbbb 10cccccc 10dddddd ->  000aaabb bbbbcccc ccdddddd
 four_bytes:
-
-  mov byte [tam_char], 4        ; seletor = 4 o codepoint ocupa 3 bytes em unicode_buffer
-
   mov eax, [rdi]                ; AL = 11110aaa, AH = 10bbbbbb, byte 3 = 10cccccc, byte 4 = 10dddddd
   mov bl, 00000111b
   and al, bl                    ; AL = 00000aaa remove o prefixo 11110
@@ -361,9 +300,8 @@ four_bytes:
   ret 8
 
 
-;Entrada: ultimo push na pilha = endereço do unicode (usar unicode_buffer para a tarefa); usa tam_char
-;Saída  : buffer_hex = "0x" + dígitos hex sem zeros à esquerda + LF + NUL
-
+; gera_string_hexadecimal(int valor, char* buffer): converte o valor para
+; hexadecimal com prefixo 0x, acresenta LF, mas não o NULL
 gera_string_hexadecimal:
   mov rdi, [rsp + 8]
   push rbx                      ; Salvar o valor de rbx na pilha, pois ele é sobrescrito na execução da função
@@ -372,13 +310,13 @@ gera_string_hexadecimal:
 
   ; Escolhe o buffer usado para salvar os dígitos dependendo do valor de tam_char.
 
-  cmp byte [rel tam_char], 1
+  ;cmp byte [rel tam_char], 1
   jz one_word_char
 
-  cmp byte [rel tam_char], 2
+  ;cmp byte [rel tam_char], 2
   jz two_word_char
 
-  cmp byte [rel tam_char], 4
+  ;cmp byte [rel tam_char], 4
   jz three_word_char
 
 one_word_char:                  ; 1 byte no buffer -> 2 dígitos hex
