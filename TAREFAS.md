@@ -16,7 +16,7 @@
 - [x] fecha_arquivo
 - [x] Makefile
 - ## Lucas
-- [ ] le_byte_arquivo
+- [x] le_byte_arquivo
 - [ ] gera_string_hexadecimal
 - ## Miguel
 - [ ] grava_string_arquivo
