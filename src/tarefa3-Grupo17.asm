@@ -60,6 +60,7 @@ _start:
 
     ; TODO: loop de leitura byte a byte
     ler_byte_a_byte:
+        mov r12, 0
         push byte_arq           ; byte_arq
         push descr_entrada      ; descritor_arquivo
         call le_byte_arquivo    ; lê o no arquivo e salva em byte_arq
@@ -102,9 +103,11 @@ _start:
         call le_byte_arquivo    ; lê arquivo de entrada e salva em byte_arq
 
         mov ah, [byte_arq]
-        mov byte [ code_point + rcx], al
+        mov byte [ code_point + r12 ], al
+        inc r12
 
         loop .salva_char
+
     .fim_char:
         ; TODO: combinar bits para reconstruir o code point
         push code_point
@@ -337,6 +340,7 @@ four_bytes:
 
 gera_string_hexadecimal:
   mov rdi, [rsp + 8]
+  mov rdx, [rsp + 16]
   push rbx                      ; Salvar o valor de rbx na pilha, pois ele é sobrescrito na execução da função
   mov r9, -1                    ; índice do byte atual em unicode_buffer
   mov r10, 0                    ; dígito atual para salvar no buffer final
@@ -416,8 +420,8 @@ salve_digito:
 
 ; Salva a string final em buffer_hex: "0x" + dígitos + LF + NUL
 salve_string_final:
-
-  lea rdi, [rel buffer_hex]     ; RDI = ponteiro para escrever em buffer_hex
+  mov rdi, rdx                  ; RDI = ponteiro para escrever no buffer passado como parametro  
+  ;lea rdi, [rel buffer_hex]    ; RDI = ponteiro para escrever em buffer_hex
 
   mov byte [rdi], '0'           ; começa com o prefixo "0x"
   mov byte [rdi + 1], 'x'
@@ -447,7 +451,7 @@ fim_string:
   mov byte [rdi], 10            ; LF depois do último dígito
   mov byte [rdi + 1], 0         ; NUL
   pop rbx                       ; restaura RBX
-  ret 8
+  ret 16
 
 ; Rótulos auxiliares: guardam a letra hexadecimal em byte_atual
 ; e voltam para salve_digito
