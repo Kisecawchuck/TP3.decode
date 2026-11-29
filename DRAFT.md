@@ -18,7 +18,7 @@
 
 ### escreve_string
 
-- Itera um loop até encontrar um caractere NULL para encontrar o tamanho.
+- Itera um loop até encontrar um caractere NULL para contar o tamanho.
 - Imprime a string com o tamanho resultante do loop.
 
 ### abre_arquivo
@@ -62,7 +62,7 @@
 
 - Escrever em Assembly é uma desafio intransponível. Verificar o resultado das modificações é difícil. Usar GDB é indispensável para verificar os valores nos registradores.
 - Usar um único arquivo gerou alguns conflitos de _merge_ durante o desenvolvimento que tiveram de ser resolvidos manualmente.
-- A função gera_string_hexadecimal é muito complexa e deveria ter sido dividida em duas pessoas (ou mais).
+- A função gera_string_hexadecimal e unir_code_points são muito complexas e deveriam ter sido divididas em duas pessoas (ou mais).
 - A forma de passar parâmetros no enunciado contradiz a convenção adotada pela disciplina. Escolhemos passar todos os parâmetros pela pilha, mesmo os 6 primeiros.
 
 ## Contribuição
@@ -74,6 +74,7 @@
 - abre_arquivo
 - fecha_arquivo
 - Makefile
+- Loop de leitura byte a byte
 ### Lucas
 -  le_byte_arquivo
 -  gera_string_hexadecimal
