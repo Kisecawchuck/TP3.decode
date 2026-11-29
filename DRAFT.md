@@ -54,16 +54,16 @@
 
 - Vale a pena criar uma seção para cada teste.
 
-| ASCII | Multibyte | Misto | Nihongo | Coreano | Árabe | Russo |
-|-------|-----------|-------|---------|---------|-------|-------|
-| == 1 byte | > 1 byte | >= 1 byte | Kanji Hiragana Katakana | Hangul | Não é alfabeto | Cirílico |
+| ASCII | Multibyte | Misto | Nihongo | Coreano | Árabe | Russo | Emojis |
+|-------|-----------|-------|---------|---------|-------|-------|--------|
+| == 1 byte | > 1 byte | >= 1 byte | Kanji Hiragana Katakana | Hangul | Não é alfabeto | Cirílico | 😎🚀✨|
 
 ## Dificuldades
 
 - Escrever em Assembly é uma desafio intransponível. Verificar o resultado das modificações é difícil. Usar GDB é indispensável para verificar os valores nos registradores.
 - Usar um único arquivo gerou alguns conflitos de _merge_ durante o desenvolvimento que tiveram de ser resolvidos manualmente.
 - A função gera_string_hexadecimal é muito complexa e deveria ter sido dividida em duas pessoas (ou mais).
-- A forma de passar parâmetros no enunciado é contraditória
+- A forma de passar parâmetros no enunciado contradiz a convenção adotada pela disciplina. Escolhemos passar todos os parâmetros pela pilha, mesmo os 6 primeiros.
 
 ## Contribuição
 
