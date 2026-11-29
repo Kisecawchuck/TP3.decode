@@ -54,9 +54,9 @@
 
 - Vale a pena criar uma seção para cada teste.
 
-| ASCII | Multibyte | Misto | Nihongo | Coreano |
-|-------|-----------|-------|---------|--------|
-| == 1 byte | > 1 byte | >= 1 byte | Kanji | Hangul |
+| ASCII | Multibyte | Misto | Nihongo | Coreano | Árabe | Russo |
+|-------|-----------|-------|---------|---------|-------|-------|
+| == 1 byte | > 1 byte | >= 1 byte | Kanji Hiragana Katakana | Hangul | Não é alfabeto | Cirílico |
 
 ## Dificuldades
 
