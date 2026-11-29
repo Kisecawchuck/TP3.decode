@@ -164,30 +164,36 @@ _start:
     ; encerra o programa
     jmp fim_programa		        ; encerra o programa com erro 0
 
-; le_string(char *buffer, int tam_max): lê uma linha da entrada padrão,
-; armazena a string terminada em NULL e devolve a quantidade de caracters
-; lidos
+; le_string(char *buffer, int tam_max): lê até ENTER, EOF ou o limite,
+; termina com NULL e devolve a quantidade de caracteres lidos
 le_string:
-    mov rax, 0                      ; syscall read
-    mov rdi, 0                      ; stdin (entrada padrão)
-    mov rsi, [rsp + 8]              ; buffer de destino da leitura
-    mov rdx, [rsp + 16]             ; número maximo de bytes a serem lidos
-    dec rdx                         ; necessário pois precismaos terminar a linha lida com 0
-    syscall                         ; lê a entrada padrão
+    mov rsi, [rsp + 8]          ; posição atual no buffer
 
-    ; se RAX < 0, ocorreu um erro
-    ; se RAX = 0, nenhum byte foi lido
-    test rax, rax                   ; testa rax
-    js .erro                        ; ocorreu um erro na leitura
-    jz .grava_nul                   ; nada foi lido
+.proximo:
+    mov rax, rsi
+    sub rax, [rsp + 8]          ; caracteres já armazenados
+    mov rdx, [rsp + 16]
+    dec rdx                     ; reserva espaço para o NULL
+    cmp rax, rdx
+    jae .fim                    ; buffer cheio
 
-    cmp byte [rsi + rax - 1], 10    ; se ultimo byte lido ser Enter, RAX precisa ser decrementado
-    jne .grava_nul
-    dec rax
+    xor eax, eax                ; syscall read
+    xor edi, edi                ; stdin
+    mov edx, 1                  ; um byte
+    syscall
 
-.grava_nul:
-    mov byte [rsi + rax], 0         ; acresenta NULL ao final da string
-    ret
+    test rax, rax
+    js .erro
+    jz .fim                     ; EOF
+    cmp byte [rsi], 10
+    je .fim                     ; o NULL substitui o LF
+    inc rsi
+    jmp .proximo
+
+.fim:
+    mov byte [rsi], 0
+    mov rax, rsi
+    sub rax, [rsp + 8]          ; tamanho lido
 
 .erro:
     ret
