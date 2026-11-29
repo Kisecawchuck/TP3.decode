@@ -234,17 +234,17 @@ abre_arquivo:
 fecha_arquivo:
     mov rax, 3                      ; syscall close
     mov rdi, [rsp + 8]              ; descritor do arquivo
-    syscall			                ; fecha arquivo
+    syscall			                    ; fecha arquivo
     ret
 
 ; le_byte_arquivo(int descritor_arquivo, char* byte_arq): lê um byte do
 ; arquivo, guarda em byte_arq, devolve a quantidade de bytes lidos
 le_byte_arquivo:
-    mov rax, 0            ; syscall read
-    mov rdi, [rsp + 8]    ; descritor do arquivo
-    mov rsi, [rsp + 16]   ; buffer de destino
-    mov rdx, 1            ; número de bytes a serem lidos 
-    syscall               ; lê do arquivo, salve em byte_arq
+    mov rax, 0                       ; syscall read
+    mov rdi, [rsp + 8]               ; descritor do arquivo
+    mov rsi, [rsp + 16]              ; buffer de destino
+    mov rdx, 1                       ; número de bytes a serem lidos 
+    syscall                          ; lê do arquivo, salve em byte_arq
     ret
 ; grava_string_arquivo(int descritor_arquivo, char* buffer): grava string
 ; buffer no arquivo descritor_arquivo
@@ -364,7 +364,7 @@ four_bytes:
   and al, bl                    ; AL = 00000aaa remove o prefixo 11110
   shl al, 2                     ; AL = 000aaa00
 
-  mov dl, 00111111b            ; aplicar a máscara de dl em AH = 10bbbbbb o resultado é 00bbbbbb
+  mov dl, 00111111b             ; aplicar a máscara de dl em AH = 10bbbbbb o resultado é 00bbbbbb
   and ah, dl                    ; AH = 00bbbbbb
   mov bh, ah
   shr bh, 4                     ; BH = 000000bb move os 2 bits mais significativos de bbbbbb para os menos significativos
@@ -398,7 +398,7 @@ four_bytes:
 gera_string_hexadecimal:
   mov rdi, [rsp + 8]
   mov rdx, [rsp + 16]
-  push rbx                      ; salvar o valor de rbx na pilha, pois ele é sobrescrito na execução da função
+  push rbx                      ; Salvar o valor de rbx na pilha, pois ele é sobrescrito na execução da função
   mov r9, -1                    ; índice do byte atual em unicode_buffer
   mov r10, 0                    ; dígito atual para salvar no buffer final
   lea rsi, [rel buffer_temp]    ; buffer temporário para salvar os dígitos em hexadecimal
@@ -406,7 +406,7 @@ gera_string_hexadecimal:
 ; percorrer os bytes de unicode_buffer
 init_conversao_digito:
   inc r9                        ; vai para o próximo byte de unicode_buffer
-  cmp r9b, 3        ; já procesou todos os bytes?
+  cmp r9b, 3                    ; já procesou todos os bytes?
   jz salve_string_final         ; sim: salva a string final com "0x"
 
   mov r8, 0                     ; recomeça pelo nibble ALTO do novo byte
@@ -465,7 +465,6 @@ replacement_done:
   mov byte [rel byte_atual], al ; guarda o dgito ASCII em byte_atual
 
 ; Grava o dígito no buffer de dígitos
-; Vou tentar usar registradores que ainda não usei diretamente
 
 salve_digito:
   mov bl, [rel byte_atual]      ; BL = dígito ASCII
@@ -475,10 +474,9 @@ salve_digito:
   inc r10                       ; próxima posição livre no buffer de dígitos
   jmp init_conversao_4bits
 
-; Salva a string final em buffer_hex: "0x" + dígitos + LF + NUL
+; Salva a string final em um buffer: "0x" + dígitos + LF + NUL
 salve_string_final:
   mov rdi, rdx                  ; RDI = ponteiro para escrever no buffer passado como parametro  
-  ;lea rdi, [rel buffer_hex]    ; RDI = ponteiro para escrever em buffer_hex
 
   mov byte [rdi], '0'           ; começa com o prefixo "0x"
   mov byte [rdi + 1], 'x'
@@ -487,7 +485,7 @@ salve_string_final:
   xor rcx, rcx                  ; RCX = índice do dígito lido do buffer de dlgitos (rsi)
                                 ; (r10 = quantidade de dígitos gerados)
 pula_zeros_esquerda:
-  lea rax, [r10 - 1]            ; assim funcionou
+  lea rax, [r10 - 1]            
   cmp rcx, rax                  ; chegou ao ultimo dígito?
   jge copia_digitos
   cmp byte [rsi + rcx], '0'     ; pulamos cada dígito igual a zero até encontrar o
@@ -499,8 +497,8 @@ copia_digitos:
   cmp rcx, r10                  ; copiou todos os dígitos?
   jge fim_string
   mov al, [rsi + rcx]           ; AL = dígito ASCII
-  mov [rdi], al                 ; grava o dígito em buffer_hex
-  add rdi, 1                    ; avnça para a próxima posição de buffer_hex
+  mov [rdi], al                 ; grava o dígito no buffer
+  add rdi, 1                    ; avnça para a próxima posição do buffer
   inc rcx
   jmp copia_digitos
 
