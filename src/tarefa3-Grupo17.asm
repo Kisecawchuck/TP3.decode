@@ -60,7 +60,8 @@ _start:
 
     ; TODO: loop de leitura byte a byte
     ler_byte_a_byte:
-        push byte_arq                   ; byte_arq
+        lea rax, [rel byte_arq]         ; byte_arq
+        push rax
         push qword [rel descr_entrada]  ; descritor_arquivo
         call le_byte_arquivo            ; lê do arquivo e salva em byte_arq
         add rsp, 16
@@ -72,6 +73,7 @@ _start:
         ; TODO: determinar se a sequência UTF-8 possui 1, 2, 3 ou 4 bytes
         mov al, [rel byte_arq]          ; move o byte para RAX 
         mov [rel code_point], al        ; salve o primeiro byte
+        mov r12, 1
 
         test al, 0x80                   ; 0xxxxxxx
         jz .fim_char                    ; finaliza a leitura do caractere
@@ -98,7 +100,8 @@ _start:
 
     .salva_char:
         push rcx                        ; preserva número de bytes restantes
-        push byte_arq                   ; byte_arq
+        lea rax, [rel byte_arq]         ; byte_arq
+        push rax
         push qword [rel descr_entrada]  ; descritor_arquivo
         call le_byte_arquivo            ; lê arquivo de entrada e salva em byte_arq
         add rsp, 16                     ; limpamos a pilha
@@ -127,6 +130,9 @@ _start:
         add rsp, 8
 
         ; TODO: chamar gera_string_hexadecimal e grava_string_arquivo
+        mov qword [rel buffer_hex], 0
+        mov qword [rel buffer_hex + 8], 0
+
         lea rax, [rel buffer_hex]
         push rax
         lea rax, [rel unicode_buffer]
@@ -146,7 +152,7 @@ _start:
             
     fim_da_leitura:
     ; fechar arquivo de entrada
-    push qword [rel descr_entrada]	    ; descritor do arquivo de entrada
+    push qword [rel descr_entrada]	; descritor do arquivo de entrada
     call fecha_arquivo		        ; fecha arquivo de entrada
     add rsp, 8                      ; limpamos a pilha
 
@@ -259,9 +265,9 @@ grava_string_arquivo:
 ; o code point devidamente unido
 unir_code_points:
   mov rdi, [rsp + 8]
-  push rbx                      ; salva RBX
-  mov word [rel unicode_buffer], 0
-  mov byte [rel unicode_buffer + 2], 0
+  push rbx                              ; salva RBX
+  mov word [rel unicode_buffer], 0      ; zera as posições 0 e 1
+  mov byte [rel unicode_buffer + 2], 0  ; zera a posição 2
   mov eax, [rdi]                ; EAX = os 4 bytes do caractere; AL = primeiro byte UTF-8
 
   ; 11110xxx -> 4 bytes
