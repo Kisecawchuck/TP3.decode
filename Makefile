@@ -42,4 +42,4 @@ $(OUT_DIR):
 	mkdir -p $@
 
 clean:
-	$(RM) $(OBJS) $(TARGETS) 
+	rm -rf $(OBJS) $(TARGETS) $(OUT_DIR) $(BUILD_DIR) $(BIN_DIR)
