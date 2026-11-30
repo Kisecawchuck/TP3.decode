@@ -12,6 +12,8 @@ bin/
 *.log
 *.synctex.gz
 *.out
+*.bbl
+*.blg
 
 # saída do LaTeX
 *.pdf

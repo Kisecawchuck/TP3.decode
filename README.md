@@ -19,6 +19,13 @@ A ferramenta tem as seguintes dependências:
 Instale as dependências e execute `make`.
 
 ## Uso da ferramenta
+
 Se atente o nome do arquivo de entrada, o programa retorna código de erro `1` caso este não exista. Basta então executar:
 
     ./bin/tarefa3-Grupo17
+
+## Testando
+
+As entradas ficam no diretório `in` e as saídas esperadas de cada entrada ficam no diretório `esperado`. Os testes automatizados podem ser executados com:
+
+    make test
