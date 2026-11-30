@@ -15,6 +15,7 @@
 - [x] abre_arquivo
 - [x] fecha_arquivo
 - [x] Makefile
+- [x] Loop de leitura byte a byte
 - ## Lucas
 - [x] le_byte_arquivo
 - [x] gera_string_hexadecimal
