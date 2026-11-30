@@ -13,7 +13,12 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
-    
+
+    - name: Setup nasm
+      run: |
+        sudo apt update
+        sudo apt install nasm
+        
     - name: Install dependencies
       run: make
 
